@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from '@/components/Toast';
 import PageHeader from '@/components/PageHeader';
 import { ThemeSegmented } from '@/components/ThemeToggle';
+import Icon from '@/components/Icon';
 import ViewLinkSection from './ViewLinkSection';
 
 const AUTHENTICATOR_APPS = [
@@ -290,10 +291,10 @@ export default function AccountClient({ user }) {
             <p className="font-semibold">{user.name}</p>
             <p className="text-xs text-ink-soft mt-0.5">{displayIdentifier || 'No email on file'}</p>
           </div>
-          <span className={`text-[11px] font-medium px-2 py-1 rounded-full ${mfaEnabled ? 'bg-mint-50 text-mint-700' : 'bg-honey-50 text-honey-600'}`}>{mfaEnabled ? 'MFA on' : 'MFA off'}</span>
+          <span className={`text-2xs font-medium px-2 py-1 rounded-full ${mfaEnabled ? 'bg-mint-50 text-mint-700' : 'bg-honey-50 text-honey-600'}`}>{mfaEnabled ? 'MFA on' : 'MFA off'}</span>
         </div>
 
-        <p className="text-[12px] tracking-wider text-ink-mute uppercase mb-2">Appearance</p>
+        <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Appearance</p>
         <div className="bg-paper-card border border-edge rounded-2xl mb-5 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm">Theme</p>
@@ -302,13 +303,13 @@ export default function AccountClient({ user }) {
           <ThemeSegmented />
         </div>
 
-        <p className="text-[12px] tracking-wider text-ink-mute uppercase mb-2">Profile</p>
+        <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Profile</p>
         <div className="bg-paper-card border border-edge rounded-2xl mb-5">
           <div className="px-4 py-3.5 border-b border-edge">
             {!editingName ? (
               <button onClick={() => setEditingName(true)} className="w-full flex justify-between items-center text-left">
                 <span className="text-sm">Name</span>
-                <span className="text-xs text-ink-soft">{user.name} ›</span>
+                <span className="flex items-center gap-1 text-xs text-ink-soft">{user.name}<Icon name="chevronRight" size={14} /></span>
               </button>
             ) : (
               <div className="flex gap-2 items-center">
@@ -324,15 +325,15 @@ export default function AccountClient({ user }) {
           </div>
           <button onClick={() => setPasswordModal(true)} className="w-full px-4 py-3.5 border-b border-edge flex justify-between items-center hover:bg-paper-tint/50 transition">
             <span className="text-sm text-left">Change password</span>
-            <span className="text-xs text-ink-soft">›</span>
+            <Icon name="chevronRight" size={14} className="text-ink-mute" />
           </button>
           <button onClick={() => setRecoveryModal(true)} className="w-full px-4 py-3.5 flex justify-between items-center hover:bg-paper-tint/50 transition">
             <span className="text-sm text-left">Rotate recovery key</span>
-            <span className="text-xs text-ink-soft">›</span>
+            <Icon name="chevronRight" size={14} className="text-ink-mute" />
           </button>
         </div>
 
-        <p className="text-[12px] tracking-wider text-ink-mute uppercase mb-2">Security</p>
+        <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Security</p>
         <div className="bg-paper-card border border-edge rounded-2xl mb-5">
           <div className="px-4 py-3.5 border-b border-edge flex justify-between items-center">
             <div>
@@ -365,11 +366,11 @@ export default function AccountClient({ user }) {
 
         <ViewLinkSection />
 
-        <p className="text-[12px] tracking-wider text-ink-mute uppercase mb-2">Danger zone</p>
+        <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Danger zone</p>
         <div className="bg-paper-card border border-edge rounded-2xl mb-5">
           <button onClick={() => setDeleteModal(true)} className="w-full px-4 py-3.5 flex justify-between items-center hover:bg-danger-soft/40 transition">
             <span className="text-sm text-danger text-left">Delete account</span>
-            <span className="text-xs text-danger">›</span>
+            <Icon name="chevronRight" size={14} className="text-danger" />
           </button>
           <p className="px-4 pb-3 text-xs text-ink-soft">This permanently removes your account and related investment data.</p>
         </div>
@@ -436,7 +437,7 @@ export default function AccountClient({ user }) {
                         href={app.ios}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2 py-0.5 bg-mint-600/20 text-mint-600 text-[11px] sm:text-xs rounded hover:bg-mint-600/30 transition whitespace-nowrap"
+                        className="px-2 py-0.5 bg-mint-600/20 text-mint-600 text-2xs sm:text-xs rounded hover:bg-mint-600/30 transition whitespace-nowrap"
                       >
                         iOS
                       </a>
@@ -444,7 +445,7 @@ export default function AccountClient({ user }) {
                         href={app.android}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2 py-0.5 bg-mint-600/20 text-mint-600 text-[11px] sm:text-xs rounded hover:bg-mint-600/30 transition whitespace-nowrap"
+                        className="px-2 py-0.5 bg-mint-600/20 text-mint-600 text-2xs sm:text-xs rounded hover:bg-mint-600/30 transition whitespace-nowrap"
                       >
                         Android
                       </a>
@@ -461,7 +462,7 @@ export default function AccountClient({ user }) {
 
             <div className="bg-edge/30 border border-edge rounded-lg p-3 mb-3">
               <p className="text-xs font-medium text-ink mb-1.5">Need help resetting MFA entry?</p>
-              <ol className="text-[12px] text-ink-soft space-y-1 list-decimal pl-4">
+              <ol className="text-xs text-ink-soft space-y-1 list-decimal pl-4">
                 <li>Disable MFA in this account screen.</li>
                 <li>Delete the old InvestmentTracker entry in your authenticator app.</li>
                 <li>Enable MFA again and scan the new QR code.</li>

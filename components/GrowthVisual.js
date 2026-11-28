@@ -164,8 +164,8 @@ export function GoalWaterFill({ pct = 0 }) {
           <path d={WAVE_BACK} fill="rgba(255,255,255,0.45)" />
         </svg>
         <svg className="goal-water-wave" viewBox="0 0 1440 48" preserveAspectRatio="none">
-          <path d={WAVE_FRONT} fill="rgba(186, 230, 248, 0.94)" />
-          <path d={WAVE_CREST} fill="none" stroke="rgba(255,255,255,0.88)" strokeWidth="2.5" />
+          <path className="goal-wave-front" d={WAVE_FRONT} />
+          <path className="goal-wave-crest" d={WAVE_CREST} fill="none" strokeWidth="2.5" />
         </svg>
       </div>
     </div>
@@ -655,7 +655,7 @@ export function GrowthAvatar({
       {showTree ? (
         <TreeGlyph ratio={treeRatio} wilted={kind === 'wilted'} complete={kind === 'complete' || celebrate} />
       ) : (
-        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-medium flex-shrink-0 relative z-[1] ${toneClass}`}>
+        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-medium flex-shrink-0 relative z-[1] ${toneClass}`}>
           {typeShort}
         </div>
       )}

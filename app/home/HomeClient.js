@@ -182,7 +182,7 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
   if (editing) {
     return (
       <div className={`bg-paper-card border ${borderActive} rounded-2xl p-4 flex flex-col`}>
-        <p className="text-[12px] font-medium text-ink-soft uppercase tracking-wider mb-3 flex items-center gap-1.5">
+        <p className="text-xs font-medium text-ink-soft uppercase tracking-wider mb-3 flex items-center gap-1.5">
           {thumb ? <span className="inline-flex h-5 w-5"><CoinGlyph metal={thumb} /></span> : icon} {label} Goal
         </p>
         <div className="space-y-2 mb-3">
@@ -195,7 +195,7 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
             </div>
           ))}
           <div>
-            <label className="block text-xs text-ink-soft mb-1">Target date <span className="text-[11px] text-ink-mute">optional</span></label>
+            <label className="block text-xs text-ink-soft mb-1">Target date <span className="text-2xs text-ink-mute">optional</span></label>
             <input type="date" value={form.values.date || ''} onChange={(e) => onFormChange('date', e.target.value)} className="field-input" />
           </div>
         </div>
@@ -216,7 +216,7 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
       <div className="border border-dashed border-edge rounded-2xl p-4 flex flex-col items-center justify-center text-center min-h-[140px]">
         {thumb ? <span className="mb-1 inline-flex h-10 w-10"><CoinGlyph metal={thumb} /></span> : <p className="text-2xl mb-1">{icon}</p>}
         <p className="text-sm font-medium">{label} goal</p>
-        <p className="text-[12px] text-ink-mute mt-0.5 mb-3">Set a target to track progress</p>
+        <p className="text-xs text-ink-mute mt-0.5 mb-3">Set a target to track progress</p>
         <button onClick={() => onEdit(true)} className="btn-primary inline-flex items-center gap-1 py-1.5 px-3 rounded-full text-xs font-medium"><Icon name="plus" size={14} strokeWidth={2.2} />Set goal</button>
       </div>
     );
@@ -225,26 +225,25 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
   return (
     <div className="relative bg-paper-card border border-edge rounded-2xl p-4 flex flex-col">
       <div className="flex flex-col flex-1">
-      <div className="flex justify-between items-start mb-2">
-        <div>
-          <p className="text-[12px] text-ink-mute uppercase tracking-wider flex items-center gap-1.5">
-            {thumb ? <span className="inline-flex h-5 w-5 flex-shrink-0"><CoinGlyph metal={thumb} /></span> : icon} {label} Goal
-          </p>
-          <p className="text-lg font-medium mt-0.5">{targetLabel}</p>
-        </div>
-        <div className="text-right">
-          <p className={`text-xl font-medium ${accentColor}`}>{pct}%</p>
-          <p className="text-[11px] text-ink-mute">{remainingLabel}</p>
-        </div>
+      <div className="flex justify-between items-center gap-2 mb-1">
+        <p className="min-w-0 text-2xs font-medium text-ink-mute uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap">
+          {thumb ? <span className="inline-flex h-5 w-5 flex-shrink-0"><CoinGlyph metal={thumb} /></span> : icon}
+          <span className="truncate">{label} goal</span>
+        </p>
+        <p className={`text-lg font-semibold tabular-nums ${accentColor}`}>{pct}%</p>
+      </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 mb-2">
+        <p className="text-xl font-semibold tabular-nums tracking-tight whitespace-nowrap">{targetLabel}</p>
+        <p className="text-2xs text-ink-mute text-right whitespace-nowrap">{remainingLabel}</p>
       </div>
       <div className="h-2 bg-paper-tint rounded-full overflow-hidden mb-2">
         <div className={`fill-bar h-full ${barClass} rounded-full`} style={{ width: `${pct}%` }} />
       </div>
-      <p className="text-[12px] flex-1 leading-snug">
+      <p className="text-xs flex-1 leading-snug">
         <span className={emphasizeCurrent ? accumClass : 'text-ink-mute'}>{currentLabel}</span>
         {currentNote ? <span className="goal-accum-note"> · {currentNote}</span> : null}
       </p>
-      <button onClick={() => onEdit(true)} className={`text-[12px] ${accentColor} hover:underline text-left mt-2`}>Edit goal</button>
+      <button onClick={() => onEdit(true)} className={`text-xs ${accentColor} hover:underline text-left mt-2`}>Edit goal</button>
       </div>
     </div>
   );
@@ -364,7 +363,7 @@ function GoalTrioSection({ investments, currentValue, investedValue, onMoneyGoal
 
   return (
     <div className="mb-5">
-      <p className="text-[12px] tracking-wider text-ink-mute uppercase mb-3">Overall Goals</p>
+      <p className="text-xs tracking-wider text-ink-mute uppercase mb-3">Overall Goals</p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* Gold */}
         <GoalCard
@@ -400,7 +399,7 @@ function GoalTrioSection({ investments, currentValue, investedValue, onMoneyGoal
         />
         {/* Money */}
         <GoalCard
-          icon={<Icon name="wallet" size={16} />} label="Overall Wealth" tone="mint"
+          icon={<Icon name="wallet" size={16} />} label="Wealth" tone="mint"
           currentLabel={`${inrShort(investedValue)} invested`}
           currentNote={`${inrShort(currentValue)} projected`}
           emphasizeCurrent
@@ -489,9 +488,26 @@ export default function HomeClient({ user }) {
   return (
     <Shell user={user}>
       {loading && (
-        <div className="p-5 md:p-8">
-          <div className="h-6 w-24 bg-paper-tint rounded animate-pulse mb-3"></div>
-          <div className="h-10 w-48 bg-paper-tint rounded animate-pulse"></div>
+        <div className="px-4 md:px-8 py-5 md:py-6 max-w-7xl mx-auto w-full" aria-busy="true" aria-label="Loading your portfolio">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-4 md:gap-5 items-start">
+            <div className="min-w-0">
+              <div className="home-hero">
+                <div>
+                  <div className="skel h-3 w-28 mb-3" />
+                  <div className="skel h-10 w-56 mb-4" />
+                  <div className="flex gap-2"><div className="skel h-6 w-36 rounded-full" /><div className="skel h-6 w-28 rounded-full" /></div>
+                </div>
+                <div className="water-tanks">
+                  {[0, 1, 2, 3].map((n) => <div key={n} className="water-tank-col"><div className="skel water-tank" /><div className="skel h-3 w-10" /></div>)}
+                </div>
+              </div>
+              <div className="kpi-grid">
+                {[0, 1, 2, 3, 4].map((n) => <div key={n} className="skel h-[6.5rem] rounded-2xl" />)}
+              </div>
+              <div className="skel h-64 rounded-2xl" />
+            </div>
+            <div className="skel h-96 rounded-2xl" />
+          </div>
         </div>
       )}
 
@@ -612,9 +628,9 @@ export default function HomeClient({ user }) {
                       <Link key={tag.key} href={`/investments?tag=${encodeURIComponent(tag.name)}`} className="block rounded-xl border border-edge px-3 py-2.5 hover:border-plum-600 transition">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-medium truncate">{tag.name}</span>
-                          <span className="text-[12px] text-ink-mute">{tag.count} {tag.count === 1 ? 'plan' : 'plans'}</span>
+                          <span className="text-xs text-ink-mute">{tag.count} {tag.count === 1 ? 'plan' : 'plans'}</span>
                         </div>
-                        <p className="text-[12px] text-ink-soft mt-1">
+                        <p className="text-xs text-ink-soft mt-1">
                           {tag.invested > 0 && <span>{inrShort(tag.invested)} invested</span>}
                           {tag.invested > 0 && tag.liquidity > 0 && ' · '}
                           {tag.liquidity > 0 && <span>{inrShort(tag.liquidity)} liquidity</span>}
@@ -657,14 +673,14 @@ export default function HomeClient({ user }) {
                             />
                           </div>
                         ) : (
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center text-[12px] font-semibold flex-shrink-0 ${lumpSum && !closedPlan ? TONE_BG.mint : TONE_BG[tone]}`}>{TYPE_META[investment.type_code]?.short || 'OT'}</div>
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0 ${lumpSum && !closedPlan ? TONE_BG.mint : TONE_BG[tone]}`}>{TYPE_META[investment.type_code]?.short || 'OT'}</div>
                         )}
                         <div className="min-w-0">
                           <p className="text-sm font-medium truncate">
                             {investment.bank} · {investment.plan_name}
-                            {isLiquiditySaving(investment) && <span className="ml-1.5 align-middle text-[11px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-600 border border-sky-600/30 font-semibold">Liquidity</span>}
+                            {isLiquiditySaving(investment) && <span className="ml-1.5 align-middle text-2xs px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-600 border border-sky-600/30 font-semibold">Liquidity</span>}
                           </p>
-                          <p className="text-[12px] text-ink-mute mt-0.5">
+                          <p className="text-xs text-ink-mute mt-0.5">
                             {closedPlan && <span className="text-ink-soft font-medium">{lifecycleLabel} · </span>}
                             {labelFor(investment)}
                             {progress && <> · {progress.label}</>}
@@ -677,27 +693,27 @@ export default function HomeClient({ user }) {
                         {metalType ? (
                           <>
                             <p className="text-sm font-semibold tabular-nums">{formatUnits(investment.total_units)} g</p>
-                            <p className="text-[11px] mt-0.5 text-honey-600">{inrShort(investment.remaining_cost_basis || 0)} cost</p>
+                            <p className="text-2xs mt-0.5 text-honey-600">{inrShort(investment.remaining_cost_basis || 0)} cost</p>
                           </>
                         ) : marketType ? (
                           <>
                             <p className="text-sm font-semibold tabular-nums">{inrShort(investment.remaining_cost_basis)}</p>
-                            <p className="text-[11px] mt-0.5 text-sky-600">{inrShort(investment.invested_amount)} invested</p>
+                            <p className="text-2xs mt-0.5 text-sky-600">{inrShort(investment.invested_amount)} invested</p>
                           </>
                         ) : isLiquiditySaving(investment) ? (
                           <>
                             <p className="text-sm font-semibold tabular-nums">{inrShort(investment.amount)}</p>
-                            <p className="text-[11px] mt-0.5 text-sky-600">available</p>
+                            <p className="text-2xs mt-0.5 text-sky-600">available</p>
                           </>
                         ) : lumpSum ? (
                           <>
                             <p className="text-sm font-semibold tabular-nums achieved-amount">{inrShort(investedSoFar)}</p>
-                            <p className="text-[11px] mt-0.5 text-mint-700">achieved{progress ? ` · ${progress.label}` : ''}</p>
+                            <p className="text-2xs mt-0.5 text-mint-700">achieved{progress ? ` · ${progress.label}` : ''}</p>
                           </>
                         ) : (
                           <>
                             <p className="text-sm font-semibold tabular-nums">{inrShort(investment.amount)}{suffix}</p>
-                            <p className="text-[11px] mt-0.5 text-mint-700">{inrShort(investedSoFar)} invested{progress ? ` · ${progress.label}` : ''}</p>
+                            <p className="text-2xs mt-0.5 text-mint-700">{inrShort(investedSoFar)} invested{progress ? ` · ${progress.label}` : ''}</p>
                           </>
                         )}
                       </div>
@@ -741,19 +757,19 @@ export default function HomeClient({ user }) {
                   <h2 className="section-title"><Icon name="calendar" />Upcoming events</h2>
                 </div>
                 {upcomingEvents.length === 0 ? (
-                  <div className="text-[12px] text-ink-mute text-center py-2">No upcoming events</div>
+                  <div className="text-xs text-ink-mute text-center py-2">No upcoming events</div>
                 ) : (
                   <div className="space-y-2">
                     {upcomingEvents.slice(0, 2).map((event) => (
-                      <Link key={event.key} href={event.href} className={event.soon ? 'event-due-card block rounded-lg p-2 transition text-[12px]' : 'block border border-edge rounded-lg p-2 bg-paper-tint/60 hover:border-mint-600 transition text-[12px]'}>
+                      <Link key={event.key} href={event.href} className={event.soon ? 'event-due-card block rounded-lg p-2 transition text-xs' : 'block border border-edge rounded-lg p-2 bg-paper-tint/60 hover:border-mint-600 transition text-xs'}>
                         <div className="flex items-start justify-between gap-1 mb-1">
                           <span className="font-medium truncate flex-1">{event.title}</span>
-                          <span className="text-[11px] px-1 py-0.5 rounded bg-mint-50 text-mint-700 border border-mint-100 whitespace-nowrap flex-shrink-0">{event.tag}</span>
+                          <span className="text-2xs px-1 py-0.5 rounded bg-mint-50 text-mint-700 border border-mint-100 whitespace-nowrap flex-shrink-0">{event.tag}</span>
                         </div>
                         <p className="text-ink-mute truncate mb-1">{event.detail}</p>
                         <div className="flex items-center justify-between gap-2">
-                          <span className={event.soon ? 'event-due-badge' : 'text-ember-600 font-medium text-[11px]'}>{event.when}</span>
-                          <span className="link-more text-[12px]">View<Icon name="chevronRight" size={13} /></span>
+                          <span className={event.soon ? 'event-due-badge' : 'text-ember-600 font-medium text-2xs'}>{event.when}</span>
+                          <span className="link-more text-xs">View<Icon name="chevronRight" size={13} /></span>
                         </div>
                       </Link>
                     ))}

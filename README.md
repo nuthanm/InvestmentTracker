@@ -15,7 +15,34 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 
 ---
 
-## Recent updates (June 2026)
+## Recent updates (November 2026)
+
+### Design system foundation
+
+- Plus Jakarta Sans is now self-hosted through `next/font` (no render-blocking Google Fonts `@import`, no font flash).
+- One type scale: the old `text-[12px]` one-offs are `text-xs`, and `text-[11px]`/`text-[10px]` use a new `text-2xs` step in `tailwind.config.js`.
+- New theme tokens in `app/theme.css`, each with light and dark values: `--ring` (focus ring), `--shadow-card` / `--shadow-pop` (elevation, also available as `shadow-card` / `shadow-pop` in Tailwind) and the goal-water colours.
+- Cards, KPI tiles and the home hero share one soft elevation; clickable KPI tiles lift on hover; dialogs get a blurred backdrop; money figures use tabular digits.
+
+### Dark mode fixes
+
+- The landing page "See the product" section had a hard-coded cream background that hid its heading in dark mode.
+- Goal "water" fills are deeper and less glossy in dark mode, so labels like "Child education 68%" stay readable on Home, Goals and the landing preview.
+- Replaced hard-coded light colours (fund chart centre, market axis, dividers, trust strip and legal borders) with theme tokens.
+
+### Home and app polish
+
+- Home shows a shimmer skeleton shaped like the real layout while data loads; Investments and Goals use the same shimmer.
+- The five KPI tiles split into balanced rows (3 + 2 on wide columns, 2 + 2 + 1 on phones), sized by the grid's own width via a container query. On phones the icon sits beside the label so tiles are shorter.
+- "Overall goals" cards no longer wrap their labels or targets ("Overall Wealth" is now "Wealth").
+- Portfolio Projection axis labels stay about 11px at any chart width, and the last date label is no longer clipped.
+- The phone-only search icon no longer shows next to the search box on desktop.
+- Allocation tanks share the row on phones instead of overflowing.
+- Fixed "InvestmentSave as bank balance" running together on the investment page, and replaced text `›` with chevron icons on Account.
+
+---
+
+## Earlier updates (June 2026)
 
 ### Password reset and recovery
 
@@ -203,11 +230,15 @@ npm run dev
 node scripts/take-screenshots.js
 ```
 
-To refresh the landing page screenshot used at the top of this README:
+To refresh the landing page screenshots used at the top of this README (the hero
+`00-landing-page-desktop.jpg` at 1440x900, light mode, plus the full-page `00-landing-page.png`):
 
 ```bash
-node -e "const { chromium } = require('playwright'); (async () => { const browser = await chromium.launch({ headless: true }); const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); await page.goto('http://localhost:3000/', { waitUntil: 'networkidle' }); await page.screenshot({ path: 'screenshots/00-landing-page.png', fullPage: true }); await browser.close(); })();"
+node scripts/capture-landing-desktop.js
 ```
+
+It uses the installed Microsoft Edge by default; set `BROWSER_CHANNEL=chrome` to use Chrome instead.
+The landing page only shows sample figures, so no account data ends up in these images.
 
 The script creates a fresh demo user with a timestamp-based mobile number each run,
 so there are no conflicts with existing data. Screenshots are saved to `screenshots/`

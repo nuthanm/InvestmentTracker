@@ -91,7 +91,7 @@ function moveVisible(all, visible, fromId, toId) {
 
 function LayoutToggle({ value, onChange }) {
   return (
-    <div className="flex rounded-full border border-edge overflow-hidden text-[12px] flex-shrink-0">
+    <div className="flex rounded-full border border-edge overflow-hidden text-xs flex-shrink-0">
       <button type="button" onClick={() => onChange('list')} className={`px-2.5 py-1 ${value === 'list' ? 'bg-ink text-paper' : 'bg-paper-card text-ink-soft'}`}>List</button>
       <button type="button" onClick={() => onChange('tiles')} className={`px-2.5 py-1 ${value === 'tiles' ? 'bg-ink text-paper' : 'bg-paper-card text-ink-soft'}`}>Tiles</button>
     </div>
@@ -141,7 +141,7 @@ function FilterRail({ label, action = null, children }) {
   return (
     <div className="mb-3">
       <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
-        <p className="text-[12px] uppercase tracking-wider text-ink-mute">{label}</p>
+        <p className="text-xs uppercase tracking-wider text-ink-mute">{label}</p>
         {action}
       </div>
       <div className={`filter-rail-wrap${overflow.left ? ' has-left' : ''}${overflow.right ? ' has-right' : ''}`}>
@@ -287,9 +287,9 @@ function InvestmentRow({ investment, idx, href, onDragStart }) {
       <div className="flex-1 min-w-0 relative z-[1]">
         <p className="text-sm font-medium truncate">
           {investment.bank} · {investment.plan_name}
-          {liquidity && <span className="ml-1.5 align-middle text-[11px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-600 border border-sky-600/30 font-medium tracking-wide uppercase">Liquidity</span>}
+          {liquidity && <span className="ml-1.5 align-middle text-2xs px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-600 border border-sky-600/30 font-medium tracking-wide uppercase">Liquidity</span>}
         </p>
-        <p className="text-[12px] text-ink-mute mt-0.5 truncate">
+        <p className="text-xs text-ink-mute mt-0.5 truncate">
           {isClosedPlan && <span className="text-ink-soft font-medium">{lifecycleLabelText} · </span>}
           {labelFor(investment)}
           {marketType ? (
@@ -322,23 +322,23 @@ function InvestmentRow({ investment, idx, href, onDragStart }) {
           {!metalType && investment.account_holder && investment.account_holder !== 'Self' && <> · {investment.account_holder}</>}
         </p>
         {dates && (
-          <p className="text-[12px] text-ink-soft mt-0.5">{dates}</p>
+          <p className="text-xs text-ink-soft mt-0.5">{dates}</p>
         )}
         <TagList tags={investment.tags} className="mt-1.5" />
       </div>
       <div className="text-right flex-shrink-0 min-w-[5.5rem] relative z-[1]">
         <p className="text-sm font-medium">{inr(isClosedPlan && Number(investment.closure_amount) > 0 ? investment.closure_amount : investedSoFar)}</p>
-        <p className="text-[12px] text-mint-700 mt-0.5">
+        <p className="text-xs text-mint-700 mt-0.5">
           {isClosedPlan && Number(investment.closure_amount) > 0 ? 'received' : 'saved so far'}
           {progress && !liquidity ? ` · ${progress.label}` : ''}
         </p>
-        {metalType && <p className="text-[11px] text-honey-600 mt-0.5">{formatUnits(investment.total_units)} g</p>}
-        {marketType && <p className="text-[11px] text-sky-600 mt-0.5">{formatUnits(investment.total_units)} units</p>}
+        {metalType && <p className="text-2xs text-honey-600 mt-0.5">{formatUnits(investment.total_units)} g</p>}
+        {marketType && <p className="text-2xs text-sky-600 mt-0.5">{formatUnits(investment.total_units)} units</p>}
         {(chitType || isRecurringFrequency(investment.payment_frequency)) && !isClosedPlan && (
-          <p className="text-[11px] text-ink-mute mt-0.5">{inr(investment.amount)}{chitType ? ' chit value' : frequencySuffix(investment.payment_frequency)}</p>
+          <p className="text-2xs text-ink-mute mt-0.5">{inr(investment.amount)}{chitType ? ' chit value' : frequencySuffix(investment.payment_frequency)}</p>
         )}
         {chitType && Number.isFinite(chitPl) && (
-          <p className={`text-[11px] mt-0.5 ${chitPl < 0 ? 'text-danger' : 'text-mint-600'}`}>
+          <p className={`text-2xs mt-0.5 ${chitPl < 0 ? 'text-danger' : 'text-mint-600'}`}>
             {chitPl >= 0 ? '+' : ''}{inr(chitPl)}{investment.chit_details?.pick_month ? ` · M${investment.chit_details.pick_month}` : ''}
           </p>
         )}
@@ -405,17 +405,17 @@ function InvestmentTile({ investment, href, onDragStart }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <p className="text-sm font-medium leading-snug min-w-0">{investment.bank} · {investment.plan_name}</p>
-          <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-paper-tint border border-edge text-ink-soft flex-shrink-0">{liquidity ? 'Liquidity' : categoryLabel(key)}</span>
+          <span className="text-2xs px-1.5 py-0.5 rounded-full bg-paper-tint border border-edge text-ink-soft flex-shrink-0">{liquidity ? 'Liquidity' : categoryLabel(key)}</span>
         </div>
-        {dates && <p className="text-[12px] text-ink-soft mt-1">{dates}</p>}
+        {dates && <p className="text-xs text-ink-soft mt-1">{dates}</p>}
         <TagList tags={investment.tags} className="mt-1.5" />
         <p className="text-lg font-medium mt-2">{inr(saved.amount)}</p>
-        <p className="text-[12px] text-mint-700">{saved.label}{closed ? ` · ${getLifecycleLabel(resolveLifecycleStatus(investment))}` : ''}</p>
+        <p className="text-xs text-mint-700">{saved.label}{closed ? ` · ${getLifecycleLabel(resolveLifecycleStatus(investment))}` : ''}</p>
         {(isChitInvestment(investment.type_code) || isRecurringFrequency(investment.payment_frequency)) && !closed && (
-          <p className="text-[11px] text-ink-mute mt-1">{inr(investment.amount)}{isChitInvestment(investment.type_code) ? ' chit value' : frequencySuffix(investment.payment_frequency)}</p>
+          <p className="text-2xs text-ink-mute mt-1">{inr(investment.amount)}{isChitInvestment(investment.type_code) ? ' chit value' : frequencySuffix(investment.payment_frequency)}</p>
         )}
-        {metalType && <p className="text-[11px] text-honey-600 mt-1">{formatUnits(investment.total_units)} g held</p>}
-        {marketType && <p className="text-[11px] text-sky-600 mt-1">{formatUnits(investment.total_units)} units</p>}
+        {metalType && <p className="text-2xs text-honey-600 mt-1">{formatUnits(investment.total_units)} g held</p>}
+        {marketType && <p className="text-2xs text-sky-600 mt-1">{formatUnits(investment.total_units)} units</p>}
       </div>
       </Link>
     </div>
@@ -807,7 +807,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
         {!loading && (selectedCategory || tagFilter) && (
           <div className="mb-4 rounded-2xl border border-edge bg-paper-card px-4 py-3 flex items-end justify-between gap-3">
             <div>
-              <p className="text-[12px] uppercase tracking-wider text-ink-mute">{filterLabel}</p>
+              <p className="text-xs uppercase tracking-wider text-ink-mute">{filterLabel}</p>
               <p className="text-2xl font-medium">{inr(total)}</p>
             </div>
             <div className="text-xs text-ink-soft text-right">
@@ -819,7 +819,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
           </div>
         )}
 
-        {loading && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 bg-paper-tint rounded-xl animate-pulse" />)}</div>}
+        {loading && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 skel rounded-xl" />)}</div>}
 
         {!loading && investments.length === 0 && (
           <div className="text-center py-16">
@@ -838,10 +838,10 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
 
         {orderError && <p className="text-sm text-danger mb-3">{orderError}</p>}
         {!loading && !readOnly && !grouping && filtered.length > 1 && (
-          <p className="text-[12px] text-ink-mute mb-2">Drag the handle to set which plan comes first.</p>
+          <p className="text-xs text-ink-mute mb-2">Drag the handle to set which plan comes first.</p>
         )}
         {!loading && grouping && filtered.some((investment) => (investment.tags || []).length > 1) && !tagFilter && (
-          <p className="text-[12px] text-ink-mute mb-2">A plan with more than one tag is listed under each tag.</p>
+          <p className="text-xs text-ink-mute mb-2">A plan with more than one tag is listed under each tag.</p>
         )}
         {!loading && filtered.length > 0 && (
           grouping ? (
@@ -852,7 +852,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
                   <section key={section.key}>
                     <div className="flex items-end justify-between gap-3 mb-2">
                       <h2 className="text-sm font-medium">{section.name}</h2>
-                      <p className="text-[12px] text-ink-soft text-right leading-snug">
+                      <p className="text-xs text-ink-soft text-right leading-snug">
                         <span className="text-ink-mute">
                           {section.items.length} {section.items.length === 1 ? 'plan' : 'plans'}
                         </span>

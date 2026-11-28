@@ -143,7 +143,7 @@ export default function LoginPage() {
               <Link href="/forgot-password" className="text-mint-600">Forgot password?</Link>
             </p>
 
-            <div className="flex items-center gap-3 my-5 text-[12px] text-ink-mute uppercase tracking-wider">
+            <div className="flex items-center gap-3 my-5 text-xs text-ink-mute uppercase tracking-wider">
               <div className="flex-1 h-px bg-edge" /> new here? <div className="flex-1 h-px bg-edge" />
             </div>
 
@@ -152,7 +152,7 @@ export default function LoginPage() {
               <Link href="/signup" className="text-mint-600 font-medium">Create one</Link>
             </p>
 
-            <p className="text-[12px] text-ink-mute mt-4 text-center">
+            <p className="text-xs text-ink-mute mt-4 text-center">
               By continuing, you agree to our{' '}
               <Link href="/terms" className="text-mint-600">Terms</Link>{' '}
               and{' '}

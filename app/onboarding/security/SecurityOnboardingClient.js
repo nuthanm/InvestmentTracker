@@ -150,7 +150,7 @@ export default function SecurityOnboardingClient({ user }) {
                           href={app.ios}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-2 py-1 bg-ink/10 text-mint-600 rounded text-[12px] hover:bg-ink/20 transition-colors"
+                          className="px-2 py-1 bg-ink/10 text-mint-600 rounded text-xs hover:bg-ink/20 transition-colors"
                         >
                           iOS
                         </a>
@@ -158,7 +158,7 @@ export default function SecurityOnboardingClient({ user }) {
                           href={app.android}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-2 py-1 bg-ink/10 text-mint-600 rounded text-[12px] hover:bg-ink/20 transition-colors"
+                          className="px-2 py-1 bg-ink/10 text-mint-600 rounded text-xs hover:bg-ink/20 transition-colors"
                         >
                           Android
                         </a>
@@ -190,7 +190,7 @@ export default function SecurityOnboardingClient({ user }) {
 
             <div className="mt-3 p-3 bg-edge/50 rounded-lg border border-edge">
               <p className="text-xs font-medium text-ink mb-1.5">If your authenticator entry looks wrong</p>
-              <ol className="text-[12px] text-ink-soft space-y-1 list-decimal pl-4">
+              <ol className="text-xs text-ink-soft space-y-1 list-decimal pl-4">
                 <li>Go to Account and disable MFA.</li>
                 <li>Delete the old InvestmentTracker entry in your authenticator app.</li>
                 <li>Enable MFA again and scan this new QR.</li>

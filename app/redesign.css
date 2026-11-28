@@ -29,9 +29,9 @@ summary:focus-visible,
   background: rgb(var(--c-card));
   color: rgb(var(--c-ink));
   width: min(24rem, calc(100vw - 2rem));
-  box-shadow: 0 20px 50px rgba(14, 23, 20, 0.18);
+  box-shadow: var(--shadow-pop);
 }
-.app-dialog::backdrop { background: rgba(14, 23, 20, 0.35); }
+.app-dialog::backdrop { background: rgb(8 12 10 / 0.45); backdrop-filter: blur(3px); }
 .app-dialog-panel { padding: 1.5rem; }
 .app-dialog-sheet { width: min(28rem, 100vw); }
 @media (max-width: 767.98px) {
@@ -209,7 +209,7 @@ summary:focus-visible,
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 @media (min-width: 768px) { .shell-search { display: flex; } }
-.shell-search:focus-within { border-color: rgb(var(--c-mint-600)); box-shadow: 0 0 0 3px rgba(15, 110, 86, 0.12); }
+.shell-search:focus-within { border-color: rgb(var(--c-mint-600)); box-shadow: var(--ring); }
 .shell-search input {
   flex: 1;
   min-width: 0;
@@ -240,6 +240,8 @@ summary:focus-visible,
   color: rgb(var(--c-ink-soft));
   transition: background-color 0.15s ease, color 0.15s ease;
 }
+/* redesign.css loads after Tailwind, so restate md:hidden or the phone-only search icon shows on desktop. */
+@media (min-width: 768px) { .shell-icon-btn.md\:hidden { display: none; } }
 .shell-icon-btn:hover { background: rgb(var(--c-tint)); color: rgb(var(--c-ink)); }
 .shell-icon-btn[aria-pressed="true"] { background: rgb(var(--c-mint-50)); color: rgb(var(--c-mint-700)); }
 .shell-badge {
@@ -378,7 +380,12 @@ summary:focus-visible,
 
 /* ---------- Water tanks (allocation): same wave as GoalWaterFill ---------- */
 .water-tanks { display: flex; gap: 0.75rem; }
-@media (max-width: 639.98px) { .water-tanks { justify-content: space-between; } }
+/* On phones the four tanks share the row instead of overflowing it. */
+@media (max-width: 639.98px) {
+  .water-tanks { justify-content: space-between; gap: 0.5rem; width: 100%; }
+  .water-tanks .water-tank-col { flex: 1 1 0; min-width: 0; width: auto; }
+  .water-tanks .water-tank { width: 100%; max-width: 3.25rem; }
+}
 .water-tank-col {
   display: flex;
   flex-direction: column;
@@ -718,4 +725,71 @@ summary:focus-visible,
   border: 1px solid rgb(var(--c-edge));
   border-radius: 1.1rem;
   padding: 1.1rem 1.15rem;
+}
+
+/* ---------- Surfaces (Nov 2026 refresh) ----------
+   Cards share one soft elevation from theme tokens so light and dark read as layers,
+   not just outlines. Hover lifts only where the whole card is a link. */
+.home-hero,
+.kpi-tile,
+.peek-card,
+.bg-paper-card.border.rounded-2xl,
+.bg-paper-card.border.rounded-xl {
+  box-shadow: var(--shadow-card);
+}
+.home-hero {
+  background:
+    radial-gradient(36rem 14rem at 0% 0%, rgb(var(--c-mint-50) / 0.75), transparent 70%),
+    rgb(var(--c-card));
+}
+a.kpi-tile:hover, button.kpi-tile:hover { transform: translateY(-1px); box-shadow: var(--shadow-pop); }
+a.kpi-tile:active, button.kpi-tile:active { transform: translateY(0); }
+
+/* Money and counts never jitter as digits change. */
+.kpi-value, [class*="amount"] { font-variant-numeric: tabular-nums; }
+
+/* Primary actions: accent fill with a clear hover, consistent with the sidebar Add button. */
+.btn-primary { box-shadow: var(--shadow-card); }
+.btn-primary:hover:not(:disabled) { box-shadow: var(--shadow-pop); }
+.btn-ghost:hover { border-color: rgb(var(--c-ink-mute) / 0.5); }
+
+/* Menus and popovers float above cards. */
+[role="menu"] { box-shadow: var(--shadow-pop); }
+
+@media (prefers-reduced-motion: reduce) {
+  a.kpi-tile:hover, button.kpi-tile:hover { transform: none; }
+}
+
+/* ---------- Loading skeletons ---------- */
+.skel {
+  border-radius: 0.5rem;
+  background:
+    linear-gradient(100deg, transparent 30%, rgb(var(--c-card) / 0.65) 50%, transparent 70%) 0 0 / 220% 100%,
+    rgb(var(--c-tint));
+  animation: skel-sweep 1.4s ease-in-out infinite;
+}
+.skel.water-tank { border-color: transparent; }
+@keyframes skel-sweep { from { background-position: 120% 0, 0 0; } to { background-position: -120% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
+/* ---------- KPI grid balance ----------
+   Five tiles in an auto-fit grid leave a ragged 3 + 2 row. Six tracks let rows split
+   evenly; the grid's own width (container query) decides 2 or 3 per row, since the
+   Home column is narrow beside the side panel even on wide screens. */
+.kpi-grid:has(> :nth-child(5):last-child) {
+  container-type: inline-size;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.kpi-grid:has(> :nth-child(5):last-child) > * { grid-column: span 3; }
+.kpi-grid:has(> :nth-child(5):last-child) > :last-child { grid-column: 1 / -1; }
+@container (min-width: 33rem) {
+  .kpi-grid > * { grid-column: span 2 !important; }
+  .kpi-grid > :nth-child(n + 4) { grid-column: span 3 !important; }
+}
+@media (max-width: 639.98px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-grid:not(.peek-kpis) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* Icon sits beside the label so tiles are shorter on phones. */
+  .kpi-head { flex-direction: row; align-items: center; gap: 0.5rem; }
+  .kpi-icon { width: 1.75rem; height: 1.75rem; }
 }

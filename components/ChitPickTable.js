@@ -23,7 +23,7 @@ export default function ChitPickTable({ rows, selectedMonth, actualMonth, onSele
 
   return (
     <div>
-      <p className="text-[12px] text-ink-soft mb-2">
+      <p className="text-xs text-ink-soft mb-2">
         {caption}{onSelect ? '. Tap a month to see that pick.' : ''}
       </p>
       <div className="bg-paper-card border border-edge rounded-2xl overflow-hidden overflow-x-auto">
@@ -57,9 +57,9 @@ export default function ChitPickTable({ rows, selectedMonth, actualMonth, onSele
                   <td className="px-3 py-2 font-medium">
                     {row.pick_month}
                     {row.pick_month === Number(actualMonth) && (
-                      <span className="ml-1.5 text-[10px] uppercase tracking-wider text-plum-600">yours</span>
+                      <span className="ml-1.5 text-2xs uppercase tracking-wider text-plum-600">yours</span>
                     )}
-                    {isBest && <span className="ml-1.5 text-[10px] uppercase tracking-wider text-honey-700">best</span>}
+                    {isBest && <span className="ml-1.5 text-2xs uppercase tracking-wider text-honey-700">best</span>}
                   </td>
                   <td className="px-3 py-2 text-right">{inr(row.prize)}</td>
                   {row.owner_month ? (

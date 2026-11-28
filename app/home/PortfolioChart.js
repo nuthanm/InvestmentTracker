@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeMaturity, computeRecurringMaturity, inrShort } from '@/lib/format';
 import { isMarketInvestment, isChitInvestment, netRecurringInvestedAsOf, chitSpentPrizeHeld } from '@/lib/investments';
 import { chitPaymentsThroughMonth } from '@/lib/chit';
@@ -169,8 +169,8 @@ function getMaturityEvents(investments, from, to) {
 
 // ─── SVG chart ────────────────────────────────────────────────────────────────
 
-const L = 58; // left margin (y-axis labels)
-const R = 18; // right margin
+const L = 66; // left margin (y-axis labels)
+const R = 32; // right margin (room for the last centred date label)
 const T = 12; // top margin
 const B = 34; // bottom margin
 const VW = 800;
@@ -230,6 +230,20 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
   const [range, setRange] = useState('All');
   const [hoverX, setHoverX] = useState(null);
   const svgRef = useRef(null);
+  // The SVG scales with its card, so convert on-screen pixel sizes to viewBox units
+  // to keep axis labels readable (about 11px) instead of shrinking with the chart.
+  const [unit, setUnit] = useState(1);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width;
+      if (w > 0) setUnit(Math.min(1.6, Math.max(1, VW / w)));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [investments.length > 0]);
+  const fs = (px) => +(px * unit).toFixed(2);
 
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
 
@@ -302,7 +316,7 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
             <button
               key={r.key}
               onClick={() => setRange(r.key)}
-              className={`text-[12px] px-2.5 py-1 rounded-md transition ${range === r.key ? 'bg-ink text-paper font-medium' : 'text-ink-mute hover:text-ink hover:bg-paper-tint'}`}
+              className={`text-xs px-2.5 py-1 rounded-md transition ${range === r.key ? 'bg-ink text-paper font-medium' : 'text-ink-mute hover:text-ink hover:bg-paper-tint'}`}
             >
               {r.label}
             </button>
@@ -326,12 +340,12 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
 
           {/* Y-axis labels */}
           {yl.map((g, i) => (
-            <text key={i} x={L - 5} y={g.y + 4} textAnchor="end" fontSize="10" fill="rgb(var(--c-ink-mute))">{g.label}</text>
+            <text key={i} x={L - 5} y={g.y + 4} textAnchor="end" fontSize={fs(11)} fill="rgb(var(--c-ink-mute))">{g.label}</text>
           ))}
 
           {/* X-axis labels */}
           {xl.map((g, i) => (
-            <text key={i} x={g.x} y={T + PH + 20} textAnchor="middle" fontSize="10" fill="rgb(var(--c-ink-mute))">{g.label}</text>
+            <text key={i} x={g.x} y={T + PH + 20} textAnchor="middle" fontSize={fs(11)} fill="rgb(var(--c-ink-mute))">{g.label}</text>
           ))}
 
           {/* Goal amount: dashed line when in range, text annotation when above range */}
@@ -339,13 +353,13 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
             <>
               <line x1={L} y1={goalLineY.toFixed(1)} x2={L + PW} y2={goalLineY.toFixed(1)}
                 stroke="rgb(var(--c-plum-600))" strokeWidth="1.5" strokeDasharray="6,4" />
-              <text x={L + PW - 4} y={goalLineY - 4} textAnchor="end" fontSize="9" fill="rgb(var(--c-plum-600))" fontWeight="500">
+              <text x={L + PW - 4} y={goalLineY - 4} textAnchor="end" fontSize={fs(10.5)} fill="rgb(var(--c-plum-600))" fontWeight="500">
                 Goal {inrShort(goalAmount)}
               </text>
             </>
           )}
           {goalAmount && !goalInChartRange && (
-            <text x={L + PW - 4} y={T + 10} textAnchor="end" fontSize="9" fill="rgb(var(--c-plum-600))" fontWeight="500">
+            <text x={L + PW - 4} y={T + 10} textAnchor="end" fontSize={fs(10.5)} fill="rgb(var(--c-plum-600))" fontWeight="500">
               Goal {inrShort(goalAmount)} (above chart)
             </text>
           )}
@@ -389,7 +403,7 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
             <>
               <line x1={todayX.toFixed(1)} y1={T} x2={todayX.toFixed(1)} y2={T + PH}
                 stroke="rgb(var(--c-ink-mute))" strokeWidth="1" strokeDasharray="4,3" />
-              <text x={todayX + 3} y={T + 10} fontSize="8" fill="rgb(var(--c-ink-mute))">Today</text>
+              <text x={todayX + 3} y={T + 10} fontSize={fs(10)} fill="rgb(var(--c-ink-mute))">Today</text>
             </>
           )}
 
@@ -426,19 +440,19 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
 
         {/* Hover tooltip */}
         {hoverPoint && (
-          <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 bg-ink text-paper text-[12px] rounded-lg px-3 py-2 shadow-lg min-w-[160px] z-10">
+          <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 bg-ink text-paper text-xs rounded-lg px-3 py-2 shadow-lg min-w-[160px] z-10">
             <p className="font-medium mb-1 text-center">{fmtTooltipDate(hoverPoint.date)}</p>
             <div className="flex justify-between gap-4">
-              <span className="text-[11px] text-ink-mute">Invested</span>
+              <span className="text-2xs text-ink-mute">Invested</span>
               <span className="font-medium text-sky-50">{inrShort(hoverPoint.invested)}</span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-[11px] text-ink-mute">Projected</span>
+              <span className="text-2xs text-ink-mute">Projected</span>
               <span className="font-medium text-mint-50">{inrShort(hoverPoint.value)}</span>
             </div>
             {hoverPoint.value > 0 && hoverPoint.invested > 0 && (
               <div className="flex justify-between gap-4 border-t border-edge mt-1 pt-1">
-                <span className="text-[11px] text-ink-mute">Return</span>
+                <span className="text-2xs text-ink-mute">Return</span>
                 <span className="font-medium text-mint-50">
                   +{(((hoverPoint.value - hoverPoint.invested) / hoverPoint.invested) * 100).toFixed(1)}%
                 </span>
@@ -447,7 +461,7 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
             {hoverMaturity.length > 0 && (
               <div className="border-t border-edge mt-1.5 pt-1.5">
                 {hoverMaturity.map((ev, i) => (
-                  <p key={i} className="text-[11px] text-mint-50">
+                  <p key={i} className="text-2xs text-mint-50">
                     ● {ev.label} matured {inrShort(ev.amount)}
                   </p>
                 ))}
@@ -459,19 +473,19 @@ export default function PortfolioChart({ investments = [], goalAmount = null, go
 
       {/* Legend */}
       <div className="flex flex-wrap gap-4 mt-2 pl-1">
-        <span className="flex items-center gap-1.5 text-[12px] text-ink-soft">
+        <span className="flex items-center gap-1.5 text-xs text-ink-soft">
           <span className="w-3 h-0.5 bg-sky-600 inline-block rounded" /> Invested
         </span>
-        <span className="flex items-center gap-1.5 text-[12px] text-ink-soft">
+        <span className="flex items-center gap-1.5 text-xs text-ink-soft">
           <span className="w-3 h-0.5 bg-mint-600 inline-block rounded" /> Projected Value
         </span>
         {goalAmount && (
-          <span className="flex items-center gap-1.5 text-[12px] text-ink-soft">
+          <span className="flex items-center gap-1.5 text-xs text-ink-soft">
             <span className="inline-block w-5" style={{ borderTop: '2px dashed rgb(var(--c-plum-600))' }} /> Goal
           </span>
         )}
         {maturityEvents.length > 0 && (
-          <span className="flex items-center gap-1.5 text-[12px] text-ink-soft">
+          <span className="flex items-center gap-1.5 text-xs text-ink-soft">
             <span className="w-2 h-2 rounded-full bg-mint-600 inline-block" /> Maturity
           </span>
         )}

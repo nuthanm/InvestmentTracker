@@ -83,26 +83,26 @@ function AutoFill({ label, startPlaceholder, stepPlaceholder, onFill }) {
   const [step, setStep] = useState('');
   return (
     <div className="rounded-xl border border-dashed border-edge p-3 mb-2">
-      <p className="text-[12px] text-ink-soft mb-2">{label}</p>
+      <p className="text-xs text-ink-soft mb-2">{label}</p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex-1 min-w-[120px]">
-          <label className="block text-[11px] text-ink-mute mb-1">Month 1 (₹)</label>
+          <label className="block text-2xs text-ink-mute mb-1">Month 1 (₹)</label>
           <input type="number" min="0" step="1" value={start} onChange={(e) => setStart(e.target.value)} className="field-input py-1.5 text-sm" placeholder={`e.g. ${startPlaceholder}`} />
         </div>
         <div className="flex-1 min-w-[120px]">
-          <label className="block text-[11px] text-ink-mute mb-1">Goes up each month by (₹)</label>
+          <label className="block text-2xs text-ink-mute mb-1">Goes up each month by (₹)</label>
           <input type="number" min="0" step="1" value={step} onChange={(e) => setStep(e.target.value)} className="field-input py-1.5 text-sm" placeholder={`e.g. ${stepPlaceholder}`} />
         </div>
         <button
           type="button"
           disabled={!(Number(start) > 0)}
           onClick={() => onFill(Number(start), Number(step) || 0)}
-          className="text-[12px] px-3 py-2 rounded-full bg-paper-card border border-edge hover:border-plum-600 disabled:opacity-50"
+          className="text-xs px-3 py-2 rounded-full bg-paper-card border border-edge hover:border-plum-600 disabled:opacity-50"
         >
           Fill all months
         </button>
       </div>
-      <p className="text-[11px] text-ink-mute mt-1.5">Type both amounts, then tap Fill all months. You can still change any month after filling.</p>
+      <p className="text-2xs text-ink-mute mt-1.5">Type both amounts, then tap Fill all months. You can still change any month after filling.</p>
     </div>
   );
 }
@@ -198,15 +198,15 @@ export default function ChitFundFields({
     <div className="space-y-4">
       <div className="rounded-xl border border-plum-600/20 bg-plum-50/60 p-3.5 text-sm">
         <p className="font-medium text-plum-600">Chit fund schedule</p>
-        <p className="text-[12px] text-ink-soft mt-1">
+        <p className="text-xs text-ink-soft mt-1">
           Pick the type that matches your chit, enter the month-wise amounts, then use the table to see the loss or gain
           and the rate for every pick month.
         </p>
         <div className="flex flex-wrap gap-2 mt-2">
-          <button type="button" onClick={applyDualPreset} className="text-[12px] px-2.5 py-1 rounded-full bg-paper-card border border-edge hover:border-plum-600">
+          <button type="button" onClick={applyDualPreset} className="text-xs px-2.5 py-1 rounded-full bg-paper-card border border-edge hover:border-plum-600">
             Fill 2.5L fixed example
           </button>
-          <button type="button" onClick={applyAuctionPreset} className="text-[12px] px-2.5 py-1 rounded-full bg-paper-card border border-edge hover:border-plum-600">
+          <button type="button" onClick={applyAuctionPreset} className="text-xs px-2.5 py-1 rounded-full bg-paper-card border border-edge hover:border-plum-600">
             Fill 1.5L auction example
           </button>
         </div>
@@ -219,7 +219,7 @@ export default function ChitFundFields({
           <button type="button" onClick={() => setChitMode('auction')} className={`chip ${chitMode === 'auction' ? 'on' : ''}`}>Auction with dividend</button>
           <button type="button" onClick={() => setChitMode('custom')} className={`chip ${chitMode === 'custom' ? 'on' : ''}`}>Custom monthly amounts</button>
         </div>
-        <p className="text-[12px] text-ink-mute mt-1.5">
+        <p className="text-xs text-ink-mute mt-1.5">
           {chitMode === 'dual_rate' && 'You pay one amount until you take the chit and a higher amount after that.'}
           {chitMode === 'auction' && 'Each month the winner takes less than the chit value. The difference, less the owner\'s commission, is shared as a dividend, so everyone pays less that month.'}
           {chitMode === 'custom' && 'Type what you pay and what you would get for every month.'}
@@ -231,7 +231,7 @@ export default function ChitFundFields({
           <label className="block text-xs text-ink-soft mb-1.5">Chit value (₹)<span className="text-danger ml-0.5">*</span></label>
           <input type="number" min="0" step="1" value={chitValue} onChange={(e) => setChitValue(e.target.value)} className="field-input" placeholder={chitMode === 'auction' ? '150000' : '250000'} />
           {chitMode === 'auction' && Number(chitValue) > 0 && (
-            <p className="text-[12px] text-ink-mute mt-1">Full instalment {inr(Number(chitValue) / n)} /mo before dividend.</p>
+            <p className="text-xs text-ink-mute mt-1">Full instalment {inr(Number(chitValue) / n)} /mo before dividend.</p>
           )}
         </div>
         <div>
@@ -256,7 +256,7 @@ export default function ChitFundFields({
             <div>
               <label className="block text-xs text-ink-soft mb-1.5">Every month after you take it (₹)<span className="text-danger ml-0.5">*</span></label>
               <input type="number" min="0" step="1" value={postPickAmount} onChange={(e) => setPostPickAmount(e.target.value)} className="field-input" placeholder="11000" />
-              <p className="text-[12px] text-ink-mute mt-1">Starts from the month after you take it.</p>
+              <p className="text-xs text-ink-mute mt-1">Starts from the month after you take it.</p>
             </div>
           </div>
 
@@ -305,7 +305,7 @@ export default function ChitFundFields({
                   </button>
                 ))}
               </div>
-              {commissionInfo && <p className="text-[12px] text-ink-mute mt-1.5">{commissionInfo.hint}</p>}
+              {commissionInfo && <p className="text-xs text-ink-mute mt-1.5">{commissionInfo.hint}</p>}
             </div>
             {auction?.commission_mode !== 'owner' && (
               <>
@@ -383,7 +383,7 @@ export default function ChitFundFields({
         <div>
           <p className="text-xs text-ink-soft mb-2">Month-wise payment and payout<span className="text-danger ml-0.5">*</span></p>
           <div className="bg-paper-card border border-edge rounded-2xl overflow-hidden max-h-72 overflow-y-auto">
-            <div className="grid grid-cols-[4rem_1fr_1fr] gap-2 px-3.5 py-2 text-[12px] text-ink-mute border-b border-edge">
+            <div className="grid grid-cols-[4rem_1fr_1fr] gap-2 px-3.5 py-2 text-xs text-ink-mute border-b border-edge">
               <span>Month</span>
               <span>You pay</span>
               <span>You receive</span>
@@ -416,19 +416,19 @@ export default function ChitFundFields({
       )}
 
       <div className="bg-paper-tint rounded-xl p-3.5 space-y-1.5 text-sm">
-        <p className="text-[12px] tracking-wider text-ink-mute uppercase">If you take it in month {selected.pick_month}</p>
+        <p className="text-xs tracking-wider text-ink-mute uppercase">If you take it in month {selected.pick_month}</p>
         <div className="flex justify-between"><span className="text-ink-soft">Total you pay</span><span className="font-medium">{inr(selected.total_paid)}</span></div>
         <div className="flex justify-between"><span className="text-ink-soft">You get</span><span className="font-medium">{inr(selected.prize)}</span></div>
         <div className="flex justify-between"><span className="text-ink-soft">Gain / loss</span><span className={`font-medium ${profitTone}`}>{profit >= 0 ? '+' : ''}{inr(profit)}</span></div>
         <div className="flex justify-between pt-1.5 mt-1.5 border-t border-edge"><span className="text-ink-soft">{rateLabel}</span><span className="font-medium text-plum-600">{formatRate(selected.annual_rate_pct)} p.a.</span></div>
         <div className="flex justify-between"><span className="text-ink-soft">Per month</span><span className="font-medium">{formatRate(selected.monthly_rate_pct)}</span></div>
-        <p className="text-[12px] text-ink-soft pt-1">{chitPickSentence(selected)}</p>
+        <p className="text-xs text-ink-soft pt-1">{chitPickSentence(selected)}</p>
       </div>
 
       <div className="rounded-xl border border-edge p-3.5 space-y-3">
         <div>
-          <p className="text-[12px] tracking-wider text-ink-mute uppercase">After you take the chit</p>
-          <p className="text-[12px] text-ink-soft mt-1">
+          <p className="text-xs tracking-wider text-ink-mute uppercase">After you take the chit</p>
+          <p className="text-xs text-ink-soft mt-1">
             Is the {inr(selected.prize)} still with you? From month {selected.pick_month}, only what you kept counts in your savings.
           </p>
         </div>
@@ -460,7 +460,7 @@ export default function ChitFundFields({
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs text-ink-soft mb-1.5">Note <span className="text-[11px] text-ink-mute">optional</span></label>
+              <label className="block text-xs text-ink-soft mb-1.5">Note <span className="text-2xs text-ink-mute">optional</span></label>
               <input type="text" maxLength={300} value={prizeUse?.note || ''} onChange={(e) => setPrizeUse({ ...prizeUse, note: e.target.value })} className="field-input" placeholder="e.g. Paid the plot advance to the seller" />
             </div>
           </div>
@@ -468,7 +468,7 @@ export default function ChitFundFields({
       </div>
 
       <div>
-        <p className="text-[12px] tracking-wider text-ink-mute uppercase mb-2">Savings or loan?</p>
+        <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Savings or loan?</p>
         <ChitPickTable rows={comparison} selectedMonth={pickMonth} onSelect={setPickMonth} />
       </div>
     </div>

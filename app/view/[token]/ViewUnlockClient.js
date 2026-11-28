@@ -59,7 +59,7 @@ export default function ViewUnlockClient({ token }) {
         <button type="submit" disabled={loading} className="btn-primary w-full py-2.5 rounded-lg text-sm font-medium mt-5">
           {loading ? 'Opening…' : 'Open view'}
         </button>
-        <p className="text-[12px] text-ink-mute text-center mt-4">
+        <p className="text-xs text-ink-mute text-center mt-4">
           This stays open on this device for 24 hours. It does not sign you into an account.
         </p>
       </form>

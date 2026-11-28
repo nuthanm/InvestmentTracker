@@ -45,6 +45,17 @@
   --c-on-accent: 255 255 255;
   --c-alert-bg: 253 248 238;
   --c-alert-edge: 227 195 132;
+
+  /* Focus ring, elevation and goal-water gradient (deeper in dark so light text stays legible). */
+  --ring: 0 0 0 3px rgb(15 110 86 / 0.16);
+  --shadow-card: 0 1px 2px rgb(14 23 20 / 0.04), 0 6px 18px -10px rgb(14 23 20 / 0.12);
+  --shadow-pop: 0 2px 6px rgb(14 23 20 / 0.06), 0 18px 40px -16px rgb(14 23 20 / 0.24);
+  --water-top: rgb(126 214 236 / 0.78);
+  --water-mid: rgb(32 158 206 / 0.86);
+  --water-low: rgb(8 112 168 / 0.92);
+  --water-foam: rgb(186 230 248 / 0.94);
+  --water-crest: rgb(255 255 255 / 0.88);
+  --water-glint: 1;
 }
 
 /* One dark palette, applied by an explicit choice or by the OS setting. */
@@ -89,6 +100,16 @@
   --c-on-accent: 14 19 17;
   --c-alert-bg: 44 36 20;
   --c-alert-edge: 120 92 40;
+
+  --ring: 0 0 0 3px rgb(88 202 164 / 0.28);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px -14px rgb(0 0 0 / 0.7);
+  --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 22px 48px -18px rgb(0 0 0 / 0.8);
+  --water-top: rgb(52 150 186 / 0.5);
+  --water-mid: rgb(24 108 148 / 0.62);
+  --water-low: rgb(12 72 108 / 0.78);
+  --water-foam: rgb(70 160 196 / 0.55);
+  --water-crest: rgb(170 225 245 / 0.55);
+  --water-glint: 0.4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -133,6 +154,16 @@
     --c-on-accent: 14 19 17;
     --c-alert-bg: 44 36 20;
     --c-alert-edge: 120 92 40;
+
+  --ring: 0 0 0 3px rgb(88 202 164 / 0.28);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px -14px rgb(0 0 0 / 0.7);
+  --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 22px 48px -18px rgb(0 0 0 / 0.8);
+  --water-top: rgb(52 150 186 / 0.5);
+  --water-mid: rgb(24 108 148 / 0.62);
+  --water-low: rgb(12 72 108 / 0.78);
+  --water-foam: rgb(70 160 196 / 0.55);
+  --water-crest: rgb(170 225 245 / 0.55);
+  --water-glint: 0.4;
   }
 }
 

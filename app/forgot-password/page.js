@@ -144,7 +144,7 @@ export default function ForgotPasswordPage() {
                 maxLength="8"
                 className="field-input"
               />
-              <p className="text-[12px] text-ink-mute mt-2">One-time use code from your printable backup codes</p>
+              <p className="text-xs text-ink-mute mt-2">One-time use code from your printable backup codes</p>
             </>
           )}
 

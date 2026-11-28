@@ -92,7 +92,7 @@ export default function NotificationsClient({ user }) {
                   <p className="text-sm font-medium flex items-center gap-2">{n.title}{!n.read && <span className="w-1.5 h-1.5 rounded-full bg-danger" aria-label="Unread" />}</p>
                   <p className="text-xs text-ink-soft mt-0.5">{n.message}</p>
                 </div>
-                <span className="text-[11px] text-ink-mute whitespace-nowrap">{timeAgo(n.created_at)}</span>
+                <span className="text-2xs text-ink-mute whitespace-nowrap">{timeAgo(n.created_at)}</span>
               </button>
             ))}
           </div>

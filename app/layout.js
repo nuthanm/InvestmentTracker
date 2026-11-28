@@ -1,7 +1,16 @@
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './theme.css';
 import './globals.css';
 import './redesign.css';
 import Toaster from '@/components/Toast';
+
+// Self-hosted at build time: no render-blocking request to Google and no font swap flash.
+const sans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-sans',
+});
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://investmenttracker.app'),
@@ -39,7 +48,7 @@ const THEME_BOOT = `try{var t=localStorage.getItem('theme');if(t!=='light'&&t!==
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-theme="system" suppressHydrationWarning>
+    <html lang="en" data-theme="system" className={sans.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>

@@ -177,7 +177,7 @@ export default function SignupPage() {
               </div>
             </div>
 
-            <p className="text-[12px] text-ink-mute mb-4 text-center">
+            <p className="text-xs text-ink-mute mb-4 text-center">
               <span className="inline-flex items-center gap-1.5"><Icon name="archive" size={15} />Copy these codes and save them to a password manager.</span>
             </p>
 
@@ -327,7 +327,7 @@ export default function SignupPage() {
           />
           {fieldErrors.recoveryKey && <p className="text-xs text-danger mb-3">{fieldErrors.recoveryKey}</p>}
 
-          <p className="text-[12px] text-ink-mute mb-4">No external email/SMS is used. Keep this recovery key secure.</p>
+          <p className="text-xs text-ink-mute mb-4">No external email/SMS is used. Keep this recovery key secure.</p>
 
           {/* Security Question 1 */}
           <label className="block text-xs text-ink-soft mb-1.5">Security question 1<span className="text-danger ml-0.5">*</span></label>
@@ -385,10 +385,10 @@ export default function SignupPage() {
           />
           {fieldErrors.securityA2 && <p className="text-xs text-danger mb-3">{fieldErrors.securityA2}</p>}
 
-          <p className="text-[12px] text-ink-mute mb-4">Backup recovery method if you forget both password and recovery key.</p>
+          <p className="text-xs text-ink-mute mb-4">Backup recovery method if you forget both password and recovery key.</p>
 
           {/* Terms Checkbox */}
-          <label className="flex items-start gap-2 text-[12px] text-ink-soft mb-3">
+          <label className="flex items-start gap-2 text-xs text-ink-soft mb-3">
             <input
               type="checkbox"
               checked={agreed}
