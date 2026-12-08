@@ -173,7 +173,7 @@ function allocationOf(activeInvestments, amountOf) {
 }
 
 /** Single goal card (gold, silver, or money). */
-function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote = null, emphasizeCurrent = false, targetLabel, pct, remaining, remainingLabel, onEdit, editing, form, onFormChange, saving, onSave, onRemove, error, hasGoal }) {
+function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote = null, breakdown = null, emphasizeCurrent = false, targetLabel, pct, remaining, remainingLabel, onEdit, editing, form, onFormChange, saving, onSave, onRemove, error, hasGoal }) {
   const barClass = { honey: 'goal-bar-gold', sky: 'goal-bar-silver', mint: 'goal-bar-wealth' }[tone] || 'goal-bar-wealth';
   const accumClass = { honey: 'goal-accum-gold', sky: 'goal-accum-silver', mint: 'goal-accum-wealth' }[tone] || 'goal-accum-wealth';
   const accentColor = { honey: 'text-honey-600', sky: 'text-sky-600', mint: 'text-mint-600' }[tone] || 'text-mint-600';
@@ -243,6 +243,19 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
         <span className={emphasizeCurrent ? accumClass : 'text-ink-mute'}>{currentLabel}</span>
         {currentNote ? <span className="goal-accum-note"> · {currentNote}</span> : null}
       </p>
+      {breakdown ? (
+        <div className="mt-2 pt-2 border-t border-edge space-y-1">
+          {breakdown.map((row) => (
+            <p key={row.label} className="flex items-center justify-between gap-2 text-2xs text-ink-mute">
+              <span className="flex items-center gap-1.5">
+                {row.thumb ? <span className="inline-flex h-4 w-4 flex-shrink-0"><CoinGlyph metal={row.thumb} /></span> : null}
+                {row.label}
+              </span>
+              <span className="tabular-nums text-ink-soft">{row.value}</span>
+            </p>
+          ))}
+        </div>
+      ) : null}
       <button onClick={() => onEdit(true)} className={`text-xs ${accentColor} hover:underline text-left mt-2`}>Edit goal</button>
       </div>
     </div>
@@ -250,7 +263,7 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
 }
 
 /** 3-column overall goals row: Gold · Silver · Money */
-function GoalTrioSection({ investments, currentValue, investedValue, onMoneyGoalChange }) {
+function GoalTrioSection({ investments, currentValue, investedValue, goldInvested = 0, silverInvested = 0, onMoneyGoalChange }) {
   // ── Money goal state ──
   const [moneyGoal, setMoneyGoal] = useState(null);
   const [editingMoney, setEditingMoney] = useState(false);
@@ -402,6 +415,10 @@ function GoalTrioSection({ investments, currentValue, investedValue, onMoneyGoal
           icon={<Icon name="wallet" size={16} />} label="Wealth" tone="mint"
           currentLabel={`${inrShort(investedValue)} invested`}
           currentNote={`${inrShort(currentValue)} projected`}
+          breakdown={[
+            { label: 'Gold invested', thumb: 'gold', value: inrShort(goldInvested) },
+            { label: 'Silver invested', thumb: 'silver', value: inrShort(silverInvested) },
+          ]}
           emphasizeCurrent
           targetLabel={moneyGoal ? inrShort(moneyGoal.amount) : '—'}
           pct={moneyPct}
@@ -446,6 +463,14 @@ export default function HomeClient({ user }) {
     0
   );
   const totalInvested = activeInvestments.reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
+  // Wealth goal tracks money (cash) only; gold and silver are shown beside it, not inside it.
+  const isGoldInv = (inv) => inv.type_code === 'GOLD' || inv.type_code === 'GD';
+  const isSilverInv = (inv) => inv.type_code === 'SILV';
+  const goldInvested = activeInvestments.filter(isGoldInv).reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
+  const silverInvested = activeInvestments.filter(isSilverInv).reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
+  const cashActive = activeInvestments.filter((inv) => !isGoldInv(inv) && !isSilverInv(inv));
+  const cashInvested = cashActive.reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
+  const cashProjected = cashActive.reduce((sum, inv) => sum + effectiveCurrentValue(inv), 0);
   const portfolioAmountOf = (inv) => (
     isMarketInvestment(inv.type_code) ? effectiveCurrentValue(inv) : effectiveInvestedSoFar(inv)
   );
@@ -605,7 +630,7 @@ export default function HomeClient({ user }) {
               </div>
 
               {/* ── Overall Goals (Gold · Silver · Money) ── */}
-              <GoalTrioSection investments={investments} currentValue={totalValue} investedValue={totalInvested} onMoneyGoalChange={setPortfolioGoal} />
+              <GoalTrioSection investments={investments} currentValue={cashProjected} investedValue={cashInvested} goldInvested={goldInvested} silverInvested={silverInvested} onMoneyGoalChange={setPortfolioGoal} />
 
               {/* ── Portfolio projection chart ── */}
               <div className="mb-5">
