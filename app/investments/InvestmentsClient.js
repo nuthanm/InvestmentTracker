@@ -585,8 +585,9 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
         ? closedInvestments
         : investments;
 
+  // Type chips count and list only plans in the chosen Active / Closed / All view.
   const categoryBuckets = new Map();
-  investments.forEach((investment) => {
+  lifecycleScoped.forEach((investment) => {
     const key = categoryKey(investment);
     if (!categoryBuckets.has(key)) categoryBuckets.set(key, []);
     categoryBuckets.get(key).push(investment);
@@ -607,7 +608,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
 
   const categoryFiltered = filter === 'ALL'
     ? lifecycleScoped
-    : (searchHits || investments).filter((investment) => categoryKey(investment) === filter);
+    : lifecycleScoped.filter((investment) => categoryKey(investment) === filter);
   const filtered = tagFilter
     ? categoryFiltered.filter((investment) => hasTag(investment, tagFilter))
     : categoryFiltered;
@@ -668,7 +669,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
             <KpiTile onClick={() => { setSearch(''); setLifecycleFilter('active'); setFilter('ALL'); }} icon="layers" tone="mint" label="Active plans" value={activeInvestments.length} note={`${inrShort(activeSaved)} saved so far`} />
             <KpiTile onClick={() => { setSearch(''); setLifecycleFilter('active'); setFilter('ALL'); }} icon="clock" tone="honey" label="Maturing in 90 days" value={nearMaturityCount} note={nearMaturityCount ? 'Plan the payout' : 'Nothing soon'} alert={nearMaturityCount > 0} />
             <KpiTile onClick={() => { setSearch(''); setLifecycleFilter('closed'); setFilter('ALL'); }} icon="archive" tone="sky" label="Closed" value={closedCount} note={prematureCount ? `${prematureCount} withdrawn early` : 'Matured or redeemed'} />
-            <KpiTile icon="tag" tone="plum" label="Categories" value={categories.length} note={`${investments.length} plans in total`} />
+            <KpiTile icon="tag" tone="plum" label="Categories" value={new Set(investments.map(categoryKey)).size} note={`${investments.length} plans in total`} />
           </div>
         )}
 
@@ -698,16 +699,16 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
 
         {!loading && investments.length > 0 && !searchHits && (
           <div className="flex gap-2 mb-3 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
-            <button onClick={() => { setLifecycleFilter('active'); setFilter('ALL'); }} className={`chip whitespace-nowrap ${filter === 'ALL' && lifecycleFilter === 'active' ? 'on' : ''}`}>Active ({activeInvestments.length})</button>
-            <button onClick={() => { setLifecycleFilter('closed'); setFilter('ALL'); }} className={`chip whitespace-nowrap ${filter === 'ALL' && lifecycleFilter === 'closed' ? 'on' : ''}`}>Closed ({closedCount})</button>
-            <button onClick={() => { setLifecycleFilter('all'); setFilter('ALL'); }} className={`chip whitespace-nowrap ${filter === 'ALL' && lifecycleFilter === 'all' ? 'on' : ''}`}>All ({investments.length})</button>
+            <button onClick={() => { setLifecycleFilter('active'); setFilter('ALL'); }} className={`chip whitespace-nowrap ${lifecycleFilter === 'active' ? 'on' : ''}`}>Active ({activeInvestments.length})</button>
+            <button onClick={() => { setLifecycleFilter('closed'); setFilter('ALL'); }} className={`chip whitespace-nowrap ${lifecycleFilter === 'closed' ? 'on' : ''}`}>Closed ({closedCount})</button>
+            <button onClick={() => { setLifecycleFilter('all'); setFilter('ALL'); }} className={`chip whitespace-nowrap ${lifecycleFilter === 'all' ? 'on' : ''}`}>All ({investments.length})</button>
           </div>
         )}
 
         {!loading && !searchHits && lifecycleFilter === 'active' && closedCount > 0 && (
           <div className="flex items-start gap-3 bg-paper-tint border border-edge rounded-xl p-3.5 mb-4">
             <span className="w-8 h-8 rounded-lg bg-paper-card text-ink-soft flex items-center justify-center flex-shrink-0"><Icon name="folder" size={16} /></span>
-            <p className="text-sm text-ink-soft"><span className="font-medium text-ink">{closedCount} closed plan{closedCount > 1 ? 's' : ''}</span> — premature, matured, or redeemed. <button type="button" onClick={() => setLifecycleFilter('closed')} className="text-sky-600 hover:underline">View closed</button></p>
+            <p className="text-sm text-ink-soft"><span className="font-medium text-ink">{closedCount} closed plan{closedCount > 1 ? 's' : ''}</span> — premature, matured, or redeemed. <button type="button" onClick={() => { setLifecycleFilter('closed'); setFilter('ALL'); }} className="text-sky-600 hover:underline">View closed</button></p>
           </div>
         )}
 
