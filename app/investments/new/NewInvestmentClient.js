@@ -5,6 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Shell from '@/components/Shell';
 import { inr, inrPaise, fmtDate, addMonths, computeMaturity, computeRecurringMaturity, toDateInput } from '@/lib/format';
+import {
+  TAX_SLAB_OPTIONS,
+  computeRealReturns,
+  isTaxFreeType,
+  rememberTaxDefaults,
+  rememberedTaxDefaults,
+} from '@/lib/real-returns';
+import RealReturnsPanel from '@/components/RealReturnsPanel';
 import MetalInvoiceDetails from '@/components/MetalInvoiceDetails';
 import MetalWastageDiscountFields from '@/components/MetalWastageDiscountFields';
 import { isLiquiditySaving, isMarketInvestment, isMetalInvestment } from '@/lib/investments';
@@ -169,6 +177,13 @@ export default function NewInvestmentClient({
   const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || 'Self');
   const [autoRenew, setAutoRenew] = useState(initialInvestment ? !!initialInvestment.auto_renew : true);
   const [forLiquidity, setForLiquidity] = useState(isLiquiditySaving(initialInvestment));
+  const storedSlab = initialInvestment?.tax_slab_pct;
+  const storedInflation = initialInvestment?.inflation_pct;
+  const [taxSlabPct, setTaxSlabPct] = useState(
+    storedSlab != null ? String(Number(storedSlab)) : (isTaxFreeType(initialInvestment?.type_code || 'FD') ? '0' : '30')
+  );
+  const [inflationPct, setInflationPct] = useState(storedInflation != null ? String(Number(storedInflation)) : '6');
+  const taxTouched = useRef(storedSlab != null);
   const [tags, setTags] = useState(() => investmentTags(initialInvestment).map((tag) => tag.name));
   const [knownTags, setKnownTags] = useState([]);
   const [docs, setDocs] = useState(initialDocuments.map((doc) => ({ ...doc, size_bytes: Number(doc.size_bytes || 0), page_count: Number(doc.page_count || 1) })));
@@ -234,6 +249,14 @@ export default function NewInvestmentClient({
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    const remembered = rememberedTaxDefaults();
+    if (storedSlab == null && !isTaxFreeType(typeCode)) setTaxSlabPct(String(remembered.taxSlabPct));
+    if (storedInflation == null) setInflationPct(String(remembered.inflationPct));
+    // Run once on mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const isMarketType = isMarketInvestment(typeCode);
   const isMetalType = isMetalInvestment(typeCode);
   const isChitType = isChitInvestment(typeCode);
@@ -249,6 +272,9 @@ export default function NewInvestmentClient({
 
   const handleTypeChange = (t) => {
     setTypeCode(t);
+    if (!taxTouched.current) {
+      setTaxSlabPct(isTaxFreeType(t) ? '0' : String(rememberedTaxDefaults().taxSlabPct));
+    }
     setPaymentFrequency(PERIODIC_TYPES[t] || 'lump_sum');
     if (t === 'PPF') setTenureMode(180);
     else if (t === 'CHIT') setTenureMode(12);
@@ -300,6 +326,19 @@ export default function NewInvestmentClient({
       matDate: addMonths(startDate, totalMonths),
     };
   }, [amount, ratePct, totalMonths, compounding, effectiveFrequency, startDate, isMarketType, isChitType]);
+
+  const realReturns = useMemo(() => {
+    if (!calc) return null;
+    return computeRealReturns({
+      amount: Number(amount) || 0,
+      frequency: effectiveFrequency,
+      months: totalMonths,
+      ratePct: Number(ratePct) || 0,
+      maturityValue: calc.matVal,
+      taxSlabPct: Number(taxSlabPct) || 0,
+      inflationPct: Number(inflationPct) || 0,
+    });
+  }, [calc, amount, effectiveFrequency, totalMonths, ratePct, taxSlabPct, inflationPct]);
 
   const marketPreview = useMemo(() => {
     if (!isTransactionType) return null;
@@ -742,7 +781,10 @@ export default function NewInvestmentClient({
             auto_renew: autoRenew,
             start_date: startDateInput,
             documents: docs,
+            tax_slab_pct: taxSlabPct === '' ? null : Number(taxSlabPct),
+            inflation_pct: inflationPct === '' ? null : Number(inflationPct),
           };
+          rememberTaxDefaults({ taxSlabPct: isTaxFreeType(typeCode) ? undefined : taxSlabPct, inflationPct });
       }
 
       body.tags = tags;
@@ -1404,6 +1446,34 @@ export default function NewInvestmentClient({
                   <div className="flex justify-between pt-1.5 mt-1.5 border-t border-edge"><span className="text-ink-soft">Maturity value</span><span className="text-lg font-medium text-mint-600">{inr(calc.matVal)}</span></div>
                 </div>
               )}
+
+              <section>
+                <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Tax &amp; inflation</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-ink-soft mb-1.5">Tax on interest</label>
+                    <select
+                      value={taxSlabPct}
+                      onChange={(e) => { taxTouched.current = true; setTaxSlabPct(e.target.value); }}
+                      className="field-input"
+                    >
+                      {TAX_SLAB_OPTIONS.map((o) => <option key={o.value} value={String(o.value)}>{o.label}</option>)}
+                    </select>
+                    <p className="text-xs text-ink-mute mt-1">
+                      {isTaxFreeType(typeCode)
+                        ? 'PPF interest is tax-free.'
+                        : `Slab of ${accountHolder.trim() && accountHolder.trim().toLowerCase() !== 'self' ? accountHolder.trim() : 'the account holder (you)'}. 4% cess is added.`}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-ink-soft mb-1.5">Expected inflation (% p.a.)</label>
+                    <input type="number" step="0.1" min="0" max="30" placeholder="6" value={inflationPct} onChange={(e) => setInflationPct(e.target.value)} className="field-input" />
+                    <p className="text-xs text-ink-mute mt-1">India's retail inflation has averaged about 5–6%.</p>
+                  </div>
+                </div>
+              </section>
+
+              <RealReturnsPanel result={realReturns} holder={accountHolder.trim()} />
             </>
           )}
 

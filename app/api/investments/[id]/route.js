@@ -8,6 +8,7 @@ import { missingChitDetailsColumn, resolveChitWrite, seedPaymentRecords } from '
 import { documentUploadError } from '@/lib/documents';
 import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
+import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
 
 function missingPaymentRecordsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -359,6 +360,7 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: 'Pick a valid tenure.' }, { status: 400 });
     }
 
+    parseTaxSettings(body);
     const tenureMonths = Number(body.tenure_months) + (Number(body.tenure_days || 0) / 30);
     const paymentFrequency = body.payment_frequency || 'lump_sum';
 
@@ -405,10 +407,11 @@ export async function PATCH(req, { params }) {
       RETURNING *
     `;
     if (rows.length === 0) return NextResponse.json({ error: 'Investment not found.' }, { status: 404 });
+    const updated = (await saveTaxSettings(sql, { investmentId: params.id, userId: me.id, body })) || rows[0];
 
     await syncDocuments(sql, params.id, body.documents);
 
-    return investmentResponse(rows[0]);
+    return investmentResponse(updated);
   } catch (err) {
     console.error('update investment error', err);
     if (err?.status === 400 && err?.message) {

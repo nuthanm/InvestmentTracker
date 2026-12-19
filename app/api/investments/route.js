@@ -19,6 +19,7 @@ import { missingChitDetailsColumn, resolveChitWrite, seedPaymentRecords } from '
 import { documentUploadError } from '@/lib/documents';
 import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
+import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
 
 function missingTransactionsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -501,6 +502,8 @@ export async function POST(req) {
       });
     }
 
+    parseTaxSettings(body);
+
     const startDate = parseDateInput(body.start_date);
     if (!startDate) {
       return NextResponse.json({ error: 'Start date is invalid.' }, { status: 400 });
@@ -525,7 +528,8 @@ export async function POST(req) {
       )
       RETURNING *
     `;
-    const investment = rows[0];
+    let investment = rows[0];
+    investment = (await saveTaxSettings(sql, { investmentId: investment.id, userId: me.id, body })) || investment;
 
     if (Array.isArray(body.documents)) {
       for (const doc of body.documents) {

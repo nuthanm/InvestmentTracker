@@ -43,6 +43,8 @@ import {
 } from '@/lib/investment-lifecycle';
 import { documentBadge, documentPreviewKind, downloadDataUrl } from '@/lib/documents';
 import Icon from '@/components/Icon';
+import RealReturnsPanel from '@/components/RealReturnsPanel';
+import { computeRealReturns, defaultSlabFor, rememberedTaxDefaults } from '@/lib/real-returns';
 
 function buildSchedule(investment) {
   return buildRecurringPaymentSchedule(investment);
@@ -232,6 +234,10 @@ export default function DetailClient({
   const marketType = isMarketInvestment(i.type_code);
   const metalType = isMetalInvestment(i.type_code);
   const chitType = isChitInvestment(i.type_code);
+
+  // Fallback for investments saved before tax / inflation were recorded.
+  const [taxDefaults, setTaxDefaults] = useState({ taxSlabPct: 30, inflationPct: 6 });
+  useEffect(() => { setTaxDefaults(rememberedTaxDefaults()); }, []);
   const [chitPreviewMonth, setChitPreviewMonth] = useState(Number(i.chit_details?.pick_month) || 1);
   const thumbKind = investmentThumbKind(i.type_code, i.custom_type, i.plan_name);
   const isTransactionType = marketType || metalType;
@@ -296,6 +302,19 @@ export default function DetailClient({
   const freq = i.payment_frequency || 'lump_sum';
   const isMetalScheme = metalType && (freq === 'monthly' || freq === 'yearly') && Number(i.tenure_months) > 0 && Number(i.amount) > 0;
   const isRecurring = (isMetalScheme || !isTransactionType) && (freq === 'monthly' || freq === 'yearly');
+
+  const realReturns = useMemo(() => {
+    if (forLiquidity || isTransactionType || chitType) return null;
+    return computeRealReturns({
+      amount: Number(i.amount) || 0,
+      frequency: freq,
+      months: Number(i.tenure_months || 0) + Number(i.tenure_days || 0) / 30,
+      ratePct: Number(i.rate_pct) || 0,
+      maturityValue: Number(i.maturity_value) || 0,
+      taxSlabPct: i.tax_slab_pct != null ? Number(i.tax_slab_pct) : defaultSlabFor(i.type_code, taxDefaults.taxSlabPct),
+      inflationPct: i.inflation_pct != null ? Number(i.inflation_pct) : taxDefaults.inflationPct,
+    });
+  }, [forLiquidity, isTransactionType, chitType, i, freq, taxDefaults]);
 
   const saveSchemePlan = async (e) => {
     e.preventDefault();
@@ -1188,6 +1207,18 @@ export default function DetailClient({
           {isTransactionType && !metalType && <Row label="Position" value={currentSummary.is_closed ? 'Closed' : 'Active'} />}
           <Row label="Lifecycle" value={getLifecycleLabel(i.lifecycle_status || LIFECYCLE_STATUSES.ACTIVE)} />
         </div>
+
+        {realReturns && (
+          <section className="mb-5">
+            <RealReturnsPanel result={realReturns} holder={i.account_holder} />
+            <p className="text-xs text-ink-mute mt-2 flex flex-wrap gap-x-2">
+              <span>
+                {i.tax_slab_pct == null ? 'Using your default tax slab and inflation.' : 'Tax slab and inflation saved with this investment.'}
+              </span>
+              <Link href={`/investments/${i.id}/edit`} className="link-more">Change tax or inflation</Link>
+            </p>
+          </section>
+        )}
 
         <section className="mb-5 bg-paper-card border border-edge rounded-2xl p-4">
           <div className="flex items-center justify-between gap-3 mb-3">

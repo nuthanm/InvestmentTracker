@@ -117,6 +117,8 @@ CREATE TABLE IF NOT EXISTS investments (
   auto_renew BOOLEAN DEFAULT FALSE,
   account_holder TEXT DEFAULT 'Self',    -- who owns this investment (e.g. Self, Wife, Father)
   for_liquidity BOOLEAN NOT NULL DEFAULT FALSE, -- cash kept available, not a growth investment
+  tax_slab_pct NUMERIC(5,2),             -- income-tax slab % before cess; 0 = not taxed; NULL = not set
+  inflation_pct NUMERIC(5,2),            -- expected inflation % p.a. for real-return view
   lifecycle_status TEXT NOT NULL DEFAULT 'active', -- active | matured | closed | premature_withdrawal
   closure_date DATE,
   closure_amount NUMERIC(14,2),
