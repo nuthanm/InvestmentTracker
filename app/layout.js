@@ -1,15 +1,18 @@
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './theme.css';
 import './globals.css';
 import './redesign.css';
 import Toaster from '@/components/Toast';
 
-// Self-hosted at build time: no render-blocking request to Google and no font swap flash.
-const sans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+// Plus Jakarta Sans (OFL), latin subset, kept in the repo so builds never call
+// Google Fonts. It is a variable font: one file serves weights 400 to 700.
+const sans = localFont({
+  src: './fonts/PlusJakartaSans-latin.woff2',
+  weight: '400 700',
+  style: 'normal',
   display: 'swap',
   variable: '--font-sans',
+  fallback: ['system-ui', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'],
 });
 
 export const metadata = {
