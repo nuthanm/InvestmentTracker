@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Shell from '@/components/Shell';
-import { CoinGlyph, GoalWaterFill, TypeThumbnail, WaterTank, investmentThumbKind } from '@/components/GrowthVisual';
+import { CoinGlyph, GoalWaterFill, TypeThumbnail, investmentThumbKind } from '@/components/GrowthVisual';
 import Icon from '@/components/Icon';
 import KpiTile from '@/components/KpiTile';
 import { inr, inrShort, fmtDate, TYPE_META, toneFor, labelFor, frequencySuffix, toDateInput } from '@/lib/format';
-import { effectiveCurrentValue, effectiveInvestedAmount, effectiveInvestedSoFar, isLiquiditySaving, isMarketInvestment, isMetalInvestment, isLumpSumInvestment, tenureProgress } from '@/lib/investments';
+import { effectiveCurrentValue, effectiveInvestedSoFar, isLiquiditySaving, isMarketInvestment, isMetalInvestment, isLumpSumInvestment, tenureProgress } from '@/lib/investments';
+import { summarizePortfolio } from '@/lib/portfolio-summary';
 import { summarizeTags } from '@/lib/tags';
 import TagList from '@/components/TagList';
 import {
@@ -17,6 +18,7 @@ import {
   resolveLifecycleStatus,
 } from '@/lib/investment-lifecycle';
 import PortfolioChart from './PortfolioChart';
+import PortfolioSections from './PortfolioSections';
 
 const TONE_BG = { mint:'bg-mint-50 text-mint-700', sky:'bg-sky-50 text-sky-600', ember:'bg-ember-50 text-ember-600', honey:'bg-honey-50 text-honey-600', plum:'bg-plum-50 text-plum-600', rose:'bg-rose-50 text-rose-600' };
 
@@ -148,28 +150,6 @@ function collectUpcomingEvents(investments, { withinDays = null } = {}) {
 
 function buildUpcomingEvents(investments) {
   return collectUpcomingEvents(investments).slice(0, 4);
-}
-
-const DEPOSIT_TYPES = 'Fixed and recurring deposits, PPF, chit funds and other fixed-return plans';
-
-/** Splits active holdings into deposits, equity, gold/silver and cash by current amount. */
-function allocationOf(activeInvestments, amountOf) {
-  const buckets = { deposits: 0, market: 0, metal: 0, cash: 0 };
-  for (const inv of activeInvestments) {
-    const amount = Math.max(0, amountOf(inv));
-    if (isLiquiditySaving(inv)) buckets.cash += amount;
-    else if (isMetalInvestment(inv.type_code) || inv.type_code === 'GD') buckets.metal += amount;
-    else if (isMarketInvestment(inv.type_code)) buckets.market += amount;
-    else buckets.deposits += amount;
-  }
-  const total = buckets.deposits + buckets.market + buckets.metal + buckets.cash;
-  const pct = (v) => (total > 0 ? (v / total) * 100 : 0);
-  return [
-    { key: 'deposits', label: 'Deposits', hint: DEPOSIT_TYPES, tone: 'mint', amount: buckets.deposits, pct: pct(buckets.deposits) },
-    { key: 'market', label: 'Equity', hint: 'Mutual funds, ETFs and shares', tone: 'sky', amount: buckets.market, pct: pct(buckets.market) },
-    { key: 'metal', label: 'Metals', hint: 'Physical gold and silver, gold schemes and SGBs', tone: 'honey', amount: buckets.metal, pct: pct(buckets.metal) },
-    { key: 'cash', label: 'Cash', hint: 'Savings kept aside for liquidity', tone: 'plum', amount: buckets.cash, pct: pct(buckets.cash) },
-  ];
 }
 
 /** Single goal card (gold, silver, or money). */
@@ -456,31 +436,10 @@ export default function HomeClient({ user }) {
   const activeInvestments = investments.filter(isActiveInvestment);
   const closedInvestments = investments.filter(isClosedInvestment);
 
-  // totalValue = sum of maturity values for active plans (future projected value)
-  const totalValue = activeInvestments.reduce((sum, inv) => sum + effectiveCurrentValue(inv), 0);
-  const totalCurrentPortfolioValue = activeInvestments.reduce(
-    (sum, inv) => sum + (isMarketInvestment(inv.type_code) ? effectiveCurrentValue(inv) : effectiveInvestedSoFar(inv)),
-    0
-  );
-  const totalInvested = activeInvestments.reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
-  // Wealth goal tracks money (cash) only; gold and silver are shown beside it, not inside it.
-  const isGoldInv = (inv) => inv.type_code === 'GOLD' || inv.type_code === 'GD';
-  const isSilverInv = (inv) => inv.type_code === 'SILV';
-  const goldInvested = activeInvestments.filter(isGoldInv).reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
-  const silverInvested = activeInvestments.filter(isSilverInv).reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
-  const cashActive = activeInvestments.filter((inv) => !isGoldInv(inv) && !isSilverInv(inv));
-  const cashInvested = cashActive.reduce((sum, inv) => sum + effectiveInvestedSoFar(inv), 0);
-  const cashProjected = cashActive.reduce((sum, inv) => sum + effectiveCurrentValue(inv), 0);
-  const portfolioAmountOf = (inv) => (
-    isMarketInvestment(inv.type_code) ? effectiveCurrentValue(inv) : effectiveInvestedSoFar(inv)
-  );
-  const allocation = allocationOf(activeInvestments, portfolioAmountOf);
-  // Gain if every active plan runs to maturity, against everything you will have put in.
-  const totalCommitted = activeInvestments.reduce((sum, inv) => sum + effectiveInvestedAmount(inv), 0);
-  const projectedGain = Math.round(totalValue - totalCommitted);
-  const projectedGainPct = totalCommitted > 0 ? (projectedGain / totalCommitted) * 100 : null;
-  // Interest rate weighted by how much is in each plan that has one.
-  const rated = activeInvestments
+  // Cash is kept apart from gold and silver so metal never reads as money in hand.
+  const summary = summarizePortfolio(investments);
+  // Interest rate weighted by how much is in each cash plan that has one.
+  const rated = summary.cash.plans
     .filter((inv) => !isLiquiditySaving(inv) && Number(inv.rate_pct) > 0)
     .map((inv) => ({ rate: Number(inv.rate_pct), weight: Math.max(0, effectiveInvestedSoFar(inv)) }));
   const ratedWeight = rated.reduce((sum, r) => sum + r.weight, 0);
@@ -523,11 +482,15 @@ export default function HomeClient({ user }) {
                   <div className="flex gap-2"><div className="skel h-6 w-36 rounded-full" /><div className="skel h-6 w-28 rounded-full" /></div>
                 </div>
                 <div className="water-tanks">
-                  {[0, 1, 2, 3].map((n) => <div key={n} className="water-tank-col"><div className="skel water-tank" /><div className="skel h-3 w-10" /></div>)}
+                  {[0, 1, 2].map((n) => <div key={n} className="water-tank-col"><div className="skel water-tank" /><div className="skel h-3 w-10" /></div>)}
                 </div>
               </div>
+              <div className="metal-sections">
+                {[0, 1].map((n) => <div key={n} className="skel h-36 rounded-2xl" />)}
+              </div>
+              <div className="skel h-40 rounded-2xl mb-4" />
               <div className="kpi-grid">
-                {[0, 1, 2, 3, 4].map((n) => <div key={n} className="skel h-[6.5rem] rounded-2xl" />)}
+                {[0, 1, 2, 3].map((n) => <div key={n} className="skel h-[6.5rem] rounded-2xl" />)}
               </div>
               <div className="skel h-64 rounded-2xl" />
             </div>
@@ -554,32 +517,8 @@ export default function HomeClient({ user }) {
         <div className="px-4 md:px-8 py-5 md:py-6 max-w-7xl mx-auto w-full">
           <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-4 md:gap-5 items-start">
             <div className="min-w-0">
-              {/* ── Portfolio summary ── */}
-              <section className="home-hero" aria-label="Portfolio summary">
-                <div className="min-w-0">
-                  <p className="home-hero-label">Portfolio value</p>
-                  <p className="portfolio-hero-value text-3xl md:text-[2.6rem] leading-tight tracking-tight mt-1 mb-3 tabular-nums">{inr(totalCurrentPortfolioValue)}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {projectedGain !== 0 && (
-                      <span className={`delta-pill ${projectedGain > 0 ? 'is-up' : 'is-down'}`} title="Projected gain when all active plans mature, against the full amount you will have put in">
-                        <Icon name={projectedGain > 0 ? 'arrowUp' : 'arrowDown'} size={14} strokeWidth={2.4} />
-                        {projectedGain > 0 ? '+' : '−'}{inrShort(Math.abs(projectedGain))}
-                        {projectedGainPct != null && <> · {projectedGainPct.toFixed(1)}%</>}
-                        <small>by maturity</small>
-                      </span>
-                    )}
-                    {avgRate != null && <span className="home-chip">Avg rate <b>{avgRate.toFixed(2)}% p.a.</b></span>}
-                    <span className="home-chip">Invested <b>{inr(totalInvested)}</b></span>
-                  </div>
-                </div>
-                {allocation.some((slice) => slice.amount > 0) && (
-                  <div className="water-tanks" role="img" aria-label={`Allocation: ${allocation.map((s) => `${s.label} ${Math.round(s.pct)} percent`).join(', ')}`}>
-                    {allocation.map((slice) => (
-                      <WaterTank key={slice.key} pct={slice.pct} tone={slice.tone} label={slice.label} amountLabel={inr(slice.amount)} hint={slice.hint} />
-                    ))}
-                  </div>
-                )}
-              </section>
+              {/* ── Cash · Gold · Silver · Overall ── */}
+              <PortfolioSections summary={summary} avgRate={avgRate} />
 
               {/* ── Snapshot metrics ── */}
               <div className="kpi-grid">
@@ -618,19 +557,10 @@ export default function HomeClient({ user }) {
                   note={goals.length ? `avg across ${goals.length} goals` : 'No goals yet'}
                   title="100% means your savings goals are fully funded on average"
                 />
-                <KpiTile
-                  href="/investments?view=active"
-                  icon="trendUp"
-                  tone="mint"
-                  label="At maturity"
-                  value={totalValue > 0 ? inrShort(totalValue) : '—'}
-                  note={totalValue > 0 ? `${inrShort(totalCurrentPortfolioValue)} held now` : 'No active maturity'}
-                  title="Projected amount when all active plans mature. Closed plans are excluded."
-                />
               </div>
 
               {/* ── Overall Goals (Gold · Silver · Money) ── */}
-              <GoalTrioSection investments={investments} currentValue={cashProjected} investedValue={cashInvested} goldInvested={goldInvested} silverInvested={silverInvested} onMoneyGoalChange={setPortfolioGoal} />
+              <GoalTrioSection investments={investments} currentValue={summary.cash.projected} investedValue={summary.cash.invested} goldInvested={summary.gold.held} silverInvested={summary.silver.held} onMoneyGoalChange={setPortfolioGoal} />
 
               {/* ── Portfolio projection chart ── */}
               <div className="mb-5">

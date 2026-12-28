@@ -793,3 +793,48 @@ a.kpi-tile:active, button.kpi-tile:active { transform: translateY(0); }
   .kpi-head { flex-direction: row; align-items: center; gap: 0.5rem; }
   .kpi-icon { width: 1.75rem; height: 1.75rem; }
 }
+
+/* ---------- Home sections: cash, gold, silver, overall ---------- */
+.metal-sections { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
+@media (min-width: 560px) { .metal-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.metal-section,
+.overall-section {
+  min-width: 0;
+  padding: 1.1rem 1.15rem;
+  background: rgb(var(--c-card));
+  border: 1px solid rgb(var(--c-edge));
+  border-radius: 1.15rem;
+  box-shadow: var(--shadow-card);
+}
+.metal-section { border-top-width: 3px; }
+.metal-section-gold { border-top-color: #C9911A; }
+.metal-section-silver { border-top-color: #98A2AE; }
+.metal-section-value { margin-top: 0.35rem; font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.metal-section-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 0.75rem;
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgb(var(--c-edge));
+  font-size: 0.8125rem;
+  color: rgb(var(--c-ink-soft));
+  font-variant-numeric: tabular-nums;
+}
+.metal-section-foot b { color: rgb(var(--c-ink)); font-weight: 600; }
+.overall-section { margin-bottom: 1rem; }
+.overall-bar { display: flex; gap: 2px; height: 0.6rem; margin: 0.9rem 0 0.75rem; border-radius: 999px; overflow: hidden; background: rgb(var(--c-tint)); }
+.overall-bar > span { flex: 1 1 0; min-width: 3px; }
+.overall-fill-cash { background: rgb(var(--c-mint-600)); }
+.overall-fill-gold { background: #C9911A; }
+.overall-fill-silver { background: #98A2AE; }
+.overall-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.overall-parts dt { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: rgb(var(--c-ink-mute)); white-space: nowrap; }
+.overall-parts dd { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.overall-dot { flex: 0 0 auto; width: 0.5rem; height: 0.5rem; border-radius: 999px; }
+
+/* Home has four KPI tiles: one row when they fit, otherwise two by two. */
+.kpi-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kpi-grid:has(> :nth-child(4):last-child) > * { grid-column: auto !important; }
+@media (min-width: 1200px) { .kpi-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
