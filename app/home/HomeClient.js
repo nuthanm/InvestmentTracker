@@ -19,6 +19,9 @@ import {
 } from '@/lib/investment-lifecycle';
 import PortfolioChart from './PortfolioChart';
 import PortfolioSections from './PortfolioSections';
+import MetalGoalForm from './MetalGoalForm';
+import MetalGoalTile from '@/components/MetalGoalTile';
+import { METALS, formatGrams, metalGoalPct, metalGrams, personKey } from '@/lib/metal-goals';
 
 const TONE_BG = { mint:'bg-mint-50 text-mint-700', sky:'bg-sky-50 text-sky-600', ember:'bg-ember-50 text-ember-600', honey:'bg-honey-50 text-honey-600', plum:'bg-plum-50 text-plum-600', rose:'bg-rose-50 text-rose-600' };
 
@@ -196,7 +199,7 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
       <div className="border border-dashed border-edge rounded-2xl p-4 flex flex-col items-center justify-center text-center min-h-[140px]">
         {thumb ? <span className="mb-1 inline-flex h-10 w-10"><CoinGlyph metal={thumb} /></span> : <p className="text-2xl mb-1">{icon}</p>}
         <p className="text-sm font-medium">{label} goal</p>
-        <p className="text-xs text-ink-mute mt-0.5 mb-3">Set a target to track progress</p>
+        <p className="text-xs text-ink-mute mt-0.5 mb-3">{thumb ? `${currentLabel}. ` : ''}Set a target to track progress</p>
         <button onClick={() => onEdit(true)} className="btn-primary inline-flex items-center gap-1 py-1.5 px-3 rounded-full text-xs font-medium"><Icon name="plus" size={14} strokeWidth={2.2} />Set goal</button>
       </div>
     );
@@ -251,15 +254,9 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
   const [savingMoney, setSavingMoney] = useState(false);
   const [moneyError, setMoneyError] = useState('');
 
-  // ── Metal goal state ──
-  const [goldTargetG, setGoldTargetG] = useState(null);
-  const [silvTargetG, setSilvTargetG] = useState(null);
-  const [editingGold, setEditingGold] = useState(false);
-  const [editingSilv, setEditingSilv] = useState(false);
-  const [goldForm, setGoldForm] = useState({ target: '', date: '' });
-  const [silvForm, setSilvForm] = useState({ target: '', date: '' });
-  const [savingMetal, setSavingMetal] = useState(false);
-  const [metalError, setMetalError] = useState('');
+  // ── Metal goals: the overall goal has person null, the rest are one per person ──
+  const [metalGoals, setMetalGoals] = useState([]);
+  const [editingMetal, setEditingMetal] = useState(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -270,20 +267,11 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
       const g = pg.goal;
       setMoneyGoal(g);
       if (g) onMoneyGoalChange(g);
-      setGoldTargetG(mg.gold_target_g ?? null);
-      setSilvTargetG(mg.silver_target_g ?? null);
+      setMetalGoals(mg.goals || []);
       setLoaded(true);
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Held grams, including matured schemes. A matured gold plan still counts while the weight is held.
-  const totalGoldG = investments
-    .filter((inv) => inv.type_code === 'GOLD' && Number(inv.total_units || 0) > 0)
-    .reduce((sum, inv) => sum + Number(inv.total_units || 0), 0);
-  const totalSilvG = investments
-    .filter((inv) => inv.type_code === 'SILV' && Number(inv.total_units || 0) > 0)
-    .reduce((sum, inv) => sum + Number(inv.total_units || 0), 0);
 
   // ── Money goal handlers ──
   const saveMoney = async () => {
@@ -309,87 +297,54 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
     setMoneyGoal(null); onMoneyGoalChange(null); setEditingMoney(false);
   };
 
-  // ── Metal goal handlers ──
-  const saveMetal = async (metal) => {
-    const isGold = metal === 'GOLD';
-    const form = isGold ? goldForm : silvForm;
-    const tg = Number(form.target || 0);
-    if (!tg || tg <= 0) { setMetalError('Enter a valid target weight.'); return; }
-    setSavingMetal(true);
-    try {
-      const payload = isGold
-        ? { gold_target_g: tg }
-        : { silver_target_g: tg };
-      const res = await fetch('/api/metal-goals', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save.');
-      if (isGold) { setGoldTargetG(tg); setEditingGold(false); }
-      else { setSilvTargetG(tg); setEditingSilv(false); }
-      setMetalError('');
-    } catch (err) { setMetalError(err.message); }
-    finally { setSavingMetal(false); }
-  };
-  const removeMetal = async (metal) => {
-    const isGold = metal === 'GOLD';
-    await fetch('/api/metal-goals', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(isGold ? { gold_target_g: null } : { silver_target_g: null }),
-    });
-    if (isGold) { setGoldTargetG(null); setEditingGold(false); }
-    else { setSilvTargetG(null); setEditingSilv(false); }
-  };
-
   if (!loaded) return null;
 
   // ── Progress calculations ──
-  const goldPct = goldTargetG > 0 ? Math.min(100, Math.round((totalGoldG / goldTargetG) * 100)) : 0;
-  const silvPct = silvTargetG > 0 ? Math.min(100, Math.round((totalSilvG / silvTargetG) * 100)) : 0;
   // Overall wealth fill is invested amount / existing target, capped at 100.
   const moneyPct = moneyGoal?.amount > 0 ? Math.min(100, Math.round((investedValue / moneyGoal.amount) * 100)) : 0;
 
-  const fmtG = (g) => { const n = Number(g || 0); return n.toFixed(n % 1 === 0 ? 0 : 3) + ' g'; };
+  const personGoals = metalGoals.filter((goal) => goal.person != null);
+
+  const overallMetalCard = (metal) => {
+    if (editingMetal === metal) {
+      return (
+        <MetalGoalForm
+          key={metal}
+          metal={metal}
+          goals={metalGoals}
+          investments={investments}
+          onCancel={() => setEditingMetal(null)}
+          onSaved={(goals) => { setMetalGoals(goals); setEditingMetal(null); }}
+        />
+      );
+    }
+    const { label, thumb, tone } = METALS[metal];
+    const goal = metalGoals.find((item) => item.metal === metal && item.person == null);
+    const target = goal?.target_g ?? null;
+    const grams = metalGrams(investments, metal);
+    const split = personGoals.some((item) => item.metal === metal);
+    return (
+      <GoalCard
+        key={metal}
+        thumb={thumb} label={split ? `Overall ${label}` : label} tone={tone}
+        currentLabel={`${formatGrams(grams)} accumulated`}
+        currentNote={goal?.show_on_share ? 'on share link' : null}
+        emphasizeCurrent
+        targetLabel={target ? formatGrams(target) : '—'}
+        pct={metalGoalPct(grams, target)}
+        remainingLabel={target ? `${formatGrams(Math.max(0, target - grams))} to go` : ''}
+        hasGoal={target != null}
+        onEdit={() => setEditingMetal(metal)}
+      />
+    );
+  };
 
   return (
     <div className="mb-5">
       <p className="text-xs tracking-wider text-ink-mute uppercase mb-3">Overall Goals</p>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {/* Gold */}
-        <GoalCard
-          icon="🥇" thumb="gold" label="Gold" tone="honey"
-          currentLabel={`${fmtG(totalGoldG)} accumulated`}
-          emphasizeCurrent
-          targetLabel={goldTargetG ? fmtG(goldTargetG) : '—'}
-          pct={goldPct}
-          remainingLabel={goldTargetG ? `${fmtG(Math.max(0, goldTargetG - totalGoldG))} to go` : ''}
-          hasGoal={goldTargetG != null}
-          editing={editingGold}
-          onEdit={(v) => { setEditingGold(v); if (v) { setGoldForm({ target: goldTargetG ? String(goldTargetG) : '', date: '' }); setMetalError(''); } }}
-          form={{ fields: [{ key: 'target', label: 'Target weight (grams)', placeholder: '100', step: '0.001', auto: true }], values: goldForm }}
-          onFormChange={(k, v) => setGoldForm((f) => ({ ...f, [k]: v }))}
-          saving={savingMetal} error={metalError}
-          onSave={() => saveMetal('GOLD')} onRemove={() => removeMetal('GOLD')}
-        />
-        {/* Silver */}
-        <GoalCard
-          icon="🥈" thumb="silver" label="Silver" tone="sky"
-          currentLabel={`${fmtG(totalSilvG)} accumulated`}
-          emphasizeCurrent
-          targetLabel={silvTargetG ? fmtG(silvTargetG) : '—'}
-          pct={silvPct}
-          remainingLabel={silvTargetG ? `${fmtG(Math.max(0, silvTargetG - totalSilvG))} to go` : ''}
-          hasGoal={silvTargetG != null}
-          editing={editingSilv}
-          onEdit={(v) => { setEditingSilv(v); if (v) { setSilvForm({ target: silvTargetG ? String(silvTargetG) : '', date: '' }); setMetalError(''); } }}
-          form={{ fields: [{ key: 'target', label: 'Target weight (grams)', placeholder: '500', step: '0.001', auto: true }], values: silvForm }}
-          onFormChange={(k, v) => setSilvForm((f) => ({ ...f, [k]: v }))}
-          saving={savingMetal} error={metalError}
-          onSave={() => saveMetal('SILV')} onRemove={() => removeMetal('SILV')}
-        />
+      <div className="goal-tiles">
+        {overallMetalCard('GOLD')}
+        {overallMetalCard('SILV')}
         {/* Money */}
         <GoalCard
           icon={<Icon name="wallet" size={16} />} label="Wealth" tone="mint"
@@ -412,6 +367,27 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
           onSave={saveMoney} onRemove={removeMoney}
         />
       </div>
+      {personGoals.length > 0 && (
+        <>
+          <p className="text-xs text-ink-soft mt-4 mb-2">Gold and silver by person</p>
+          <div className="goal-tiles">
+            {personGoals.map((goal) => (
+              <MetalGoalTile
+                key={`${goal.metal}-${personKey(goal.person)}`}
+                metal={goal.metal}
+                title={`${goal.person} · ${METALS[goal.metal].label}`}
+                grams={metalGrams(investments, goal.metal, goal.person)}
+                targetG={goal.target_g}
+              >
+                <div className="flex items-center justify-between gap-2 mt-2">
+                  <button type="button" onClick={() => setEditingMetal(goal.metal)} className="text-xs text-ink-soft hover:underline">Edit goal</button>
+                  <span className="text-2xs text-ink-mute">{goal.show_on_share ? 'On share link' : 'Hidden from link'}</span>
+                </div>
+              </MetalGoalTile>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -838,3 +838,6 @@ a.kpi-tile:active, button.kpi-tile:active { transform: translateY(0); }
 .kpi-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kpi-grid:has(> :nth-child(4):last-child) > * { grid-column: auto !important; }
 @media (min-width: 1200px) { .kpi-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- Overall and per-person goal tiles: as many per row as fit without squeezing ---------- */
+.goal-tiles { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); }

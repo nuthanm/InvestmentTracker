@@ -24,6 +24,12 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 - Hidden plans are left out on the server, so the link's lists, counts, goals and Cash / Gold / Silver / Overall totals never include them. You still see everything when signed in.
 - A goal also leaves the link when all its plans are hidden. The app adds the new columns on first use (`db/migrations/2026-12-29-hide-from-share.sql`).
 
+### Gold and silver goals per person
+
+- "Edit goal" on the Home gold or silver tile sets an overall target and a separate one for each person, with a tile each. A person's progress counts plans by account holder; the overall figure still counts every plan.
+- Each of these goals can be put on the view link. They start hidden (`db/migrations/2026-12-29-metal-goals-by-person.sql`, also applied on first use).
+- Paid dates on monthly and yearly payments can be corrected after they are marked paid.
+
 ---
 
 ## Earlier updates (November 2026)

@@ -13,10 +13,11 @@ export async function GET() {
 
   try {
     const rows = await sql`SELECT overall_goal_amount, overall_goal_date FROM user_settings WHERE user_id = ${me.id}`;
-    if (rows.length === 0) return NextResponse.json({ goal: null });
+    // The row also holds the gold and silver targets, so it can exist without a wealth goal.
+    if (!rows[0]?.overall_goal_amount) return NextResponse.json({ goal: null });
     return NextResponse.json({
       goal: {
-        amount: rows[0].overall_goal_amount ? Number(rows[0].overall_goal_amount) : null,
+        amount: Number(rows[0].overall_goal_amount),
         date: rows[0].overall_goal_date || null,
       },
     });
@@ -63,7 +64,11 @@ export async function DELETE() {
   if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
   try {
-    await sql`DELETE FROM user_settings WHERE user_id = ${me.id}`;
+    await sql`
+      UPDATE user_settings
+      SET overall_goal_amount = NULL, overall_goal_date = NULL, updated_at = now()
+      WHERE user_id = ${me.id}
+    `;
     return NextResponse.json({ ok: true });
   } catch (err) {
     if (missingTable(err)) return NextResponse.json({ ok: true });

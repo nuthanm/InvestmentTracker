@@ -19,6 +19,7 @@ import { isLiquiditySaving, isMarketInvestment, isMetalInvestment } from '@/lib/
 import { investmentTags } from '@/lib/tags';
 import TagField from '@/components/TagField';
 import { ShareToggle } from '@/components/ShareVisibility';
+import { PERSON_SUGGESTIONS, uniquePeople } from '@/lib/metal-goals';
 import { isHiddenFromShare } from '@/lib/share-visibility';
 import { emptyCustomMonths, isChitInvestment, normalizeChitDetails, prepareChitForSave } from '@/lib/chit';
 import ChitFundFields, { EMPTY_AUCTION, EMPTY_PRIZE_USE, buildChitDraft } from './ChitFundFields';
@@ -179,6 +180,18 @@ export default function NewInvestmentClient({
   const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || 'Self');
   const [autoRenew, setAutoRenew] = useState(initialInvestment ? !!initialInvestment.auto_renew : true);
   const [forLiquidity, setForLiquidity] = useState(isLiquiditySaving(initialInvestment));
+  const [knownPeople, setKnownPeople] = useState(PERSON_SUGGESTIONS);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/metal-goals')
+      .then((r) => r.json())
+      .then((data) => {
+        const names = (data.goals || []).filter((goal) => goal.person != null).map((goal) => goal.person);
+        if (!cancelled) setKnownPeople(uniquePeople([...names, ...PERSON_SUGGESTIONS]));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const [hideFromShare, setHideFromShare] = useState(isHiddenFromShare(initialInvestment));
   const storedSlab = initialInvestment?.tax_slab_pct;
   const storedInflation = initialInvestment?.inflation_pct;
@@ -1498,8 +1511,11 @@ export default function NewInvestmentClient({
             </div>
             <div>
               <label className="block text-xs text-ink-soft mb-1.5">Account holder</label>
-              <input type="text" placeholder="Self, Wife, Father…" value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} className="field-input" />
-              <p className="text-xs text-ink-mute mt-1">Whose account / name this investment is in</p>
+              <input type="text" list="account-holders" placeholder="Self, Wife, Father…" value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} className="field-input" />
+              <datalist id="account-holders">
+                {knownPeople.map((name) => <option key={name} value={name === 'Myself' ? 'Self' : name} />)}
+              </datalist>
+              <p className="text-xs text-ink-mute mt-1">{isMetalType ? 'Who this is for. Counts toward their gold or silver goal.' : 'Whose account / name this investment is in'}</p>
             </div>
             <div className="md:col-span-2">
               <TagField value={tags} onChange={setTags} suggestions={knownTags} />

@@ -7,6 +7,7 @@ import { summarizePortfolio } from '@/lib/portfolio-summary';
 import { effectiveInvestedSoFar } from '@/lib/investments';
 import { isClosedInvestment } from '@/lib/investment-lifecycle';
 import { goalHiddenByPlans, isHiddenFromShare, saveShareVisibility } from '@/lib/share-visibility';
+import { METALS, formatGrams } from '@/lib/metal-goals';
 import { hasTag, investmentTags, tagKey } from '@/lib/tags';
 
 const holderOf = (investment) => String(investment.account_holder || '').trim() || 'Self';
@@ -32,6 +33,7 @@ export default function ShareChecklist() {
   const [open, setOpen] = useState(false);
   const [investments, setInvestments] = useState(null);
   const [goals, setGoals] = useState([]);
+  const [metalGoals, setMetalGoals] = useState([]);
   const [filter, setFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -44,11 +46,12 @@ export default function ShareChecklist() {
       if (!res.ok) throw new Error(url);
       return res.json();
     };
-    Promise.all([read('/api/investments'), read('/api/goals')])
-      .then(([i, g]) => {
+    Promise.all([read('/api/investments'), read('/api/goals'), read('/api/metal-goals')])
+      .then(([i, g, m]) => {
         if (cancelled) return;
         setInvestments(i.investments || []);
         setGoals(g.goals || []);
+        setMetalGoals(m.goals || []);
       })
       .catch(() => { if (!cancelled) setLoadError('Could not load what the link shows. Refresh to try again.'); });
     return () => { cancelled = true; };
@@ -84,9 +87,29 @@ export default function ShareChecklist() {
     }
   };
 
+  const toggleMetalGoal = async (goal) => {
+    setSaving(true);
+    setError('');
+    try {
+      const shown = !goal.show_on_share;
+      const res = await fetch('/api/metal-goals', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ metal: goal.metal, person: goal.person, show_on_share: shown }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not change what the link shows.');
+      setMetalGoals((list) => list.map((item) => (item === goal ? { ...item, show_on_share: shown } : item)));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loadError) return <p className="text-xs text-danger mt-3">{loadError}</p>;
   if (!investments) return <div className="skel h-14 rounded-xl mt-4" aria-hidden="true" />;
-  if (!plans.length && !goals.length) return null;
+  if (!plans.length && !goals.length && !metalGoals.length) return null;
 
   const totals = [
     ['Cash', summary.cash.held],
@@ -173,6 +196,24 @@ export default function ShareChecklist() {
               </ul>
               <p className="text-xs text-ink-mute mt-1.5">Ticked plans show on the link. Changes save as you tick.</p>
             </>
+          )}
+
+          {metalGoals.length > 0 && (
+            <div className="mt-4">
+              <p className="text-xs text-ink-soft mb-2">Gold and silver goals on the link</p>
+              <ul className="border border-edge rounded-xl divide-y divide-edge">
+                {metalGoals.map((goal) => (
+                  <li key={`${goal.metal}-${goal.person ?? ''}`}>
+                    <label className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-paper-tint/50">
+                      <input type="checkbox" checked={goal.show_on_share} disabled={saving} onChange={() => toggleMetalGoal(goal)} className="flex-shrink-0" />
+                      <span className={`min-w-0 flex-1 text-sm font-medium truncate ${goal.show_on_share ? '' : 'text-ink-mute'}`}>{goal.person ?? 'Overall'} · {METALS[goal.metal].label}</span>
+                      <span className="text-sm tabular-nums text-ink-mute">{formatGrams(goal.target_g)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-ink-mute mt-1.5">These start hidden. On the link they count only the plans it shows, and leave out a goal whose plans are all hidden.</p>
+            </div>
           )}
 
           {goals.length > 0 && (

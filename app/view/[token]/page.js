@@ -8,6 +8,8 @@ import ViewUnlockClient from './ViewUnlockClient';
 import { inr, fmtDate } from '@/lib/format';
 import { effectiveInvestedSoFar, isMetalInvestment } from '@/lib/investments';
 import { goalTargetAmount, isLiquidityGoal } from '@/lib/goals';
+import MetalGoalTile from '@/components/MetalGoalTile';
+import { METALS } from '@/lib/metal-goals';
 import { isActiveInvestment } from '@/lib/investment-lifecycle';
 
 export const dynamic = 'force-dynamic';
@@ -64,6 +66,25 @@ export default async function ViewPortfolioPage({ params }) {
 
         {portfolio.investments.length > 0 && (
           <PortfolioSections summary={summarizePortfolio(portfolio.investments)} shared />
+        )}
+
+        {portfolio.metalGoals.length > 0 && (
+          <section className="mb-4">
+            <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Gold and silver goals</p>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {portfolio.metalGoals.map((goal) => (
+                <MetalGoalTile
+                  key={`${goal.metal}-${goal.person ?? ''}`}
+                  metal={goal.metal}
+                  title={goal.person
+                    ? `${goal.person === 'Myself' ? portfolio.ownerName : goal.person} · ${METALS[goal.metal].label}`
+                    : `Overall ${METALS[goal.metal].label.toLowerCase()}`}
+                  grams={goal.grams}
+                  targetG={goal.target_g}
+                />
+              ))}
+            </div>
+          </section>
         )}
 
         {portfolio.goals.length > 0 && (

@@ -73,6 +73,31 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user ON password_reset_tokens(user_id);
 
+-- ---------- User settings ----------
+CREATE TABLE IF NOT EXISTS user_settings (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  overall_goal_amount NUMERIC(14,2),
+  overall_goal_date DATE,
+  gold_target_g NUMERIC(10,3),
+  silver_target_g NUMERIC(10,3),
+  gold_goal_on_share BOOLEAN NOT NULL DEFAULT FALSE,
+  silver_goal_on_share BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- ---------- Gold and silver goals per person ----------
+-- Progress comes from each plan's account_holder. The overall target stays in user_settings.
+CREATE TABLE IF NOT EXISTS metal_goals (
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  metal         TEXT NOT NULL CHECK (metal IN ('GOLD', 'SILV')),
+  person_key    TEXT NOT NULL,
+  person        TEXT NOT NULL,
+  target_g      NUMERIC(10,3) NOT NULL CHECK (target_g > 0),
+  show_on_share BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at    TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (user_id, metal, person_key)
+);
+
 -- ---------- Goals ----------
 CREATE TABLE IF NOT EXISTS goals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
