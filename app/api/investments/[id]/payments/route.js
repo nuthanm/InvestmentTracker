@@ -68,7 +68,8 @@ export async function GET(req, { params }) {
 }
 
 // POST /api/investments/[id]/payments — upsert a payment record (toggle paid/unpaid)
-// Body: { period_label, due_date, amount, paid }
+// Body: { period_label, due_date, amount, paid, paid_at? }
+// A paid_at in the request replaces the stored date; without one, an already paid record keeps its date.
 export async function POST(req, { params }) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
@@ -120,6 +121,7 @@ export async function POST(req, { params }) {
     }
     const paidAtInput = typeof paid_at === 'string' ? paid_at.trim() : '';
     let paidAt = null;
+    let paidAtGiven = false;
     if (paidBool) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(paidAtInput)) {
         // Pin to noon UTC to avoid accidental date shifts when rendered in local time.
@@ -128,6 +130,7 @@ export async function POST(req, { params }) {
         const parsed = new Date(paidAtInput);
         if (!Number.isNaN(parsed.getTime())) paidAt = parsed.toISOString();
       }
+      paidAtGiven = !!paidAt;
       if (!paidAt) paidAt = new Date().toISOString();
     }
 
@@ -152,7 +155,11 @@ export async function POST(req, { params }) {
           grams = EXCLUDED.grams,
           grams_manual = EXCLUDED.grams_manual,
           paid = EXCLUDED.paid,
-          paid_at = CASE WHEN EXCLUDED.paid THEN COALESCE(payment_records.paid_at, EXCLUDED.paid_at) ELSE NULL END,
+          paid_at = CASE
+            WHEN NOT EXCLUDED.paid THEN NULL
+            WHEN ${paidAtGiven}::boolean THEN EXCLUDED.paid_at
+            ELSE COALESCE(payment_records.paid_at, EXCLUDED.paid_at)
+          END,
           notes = COALESCE(EXCLUDED.notes, payment_records.notes)
         RETURNING *
       `;
@@ -173,9 +180,11 @@ export async function POST(req, { params }) {
         ON CONFLICT (investment_id, period_label)
         DO UPDATE SET
           paid = EXCLUDED.paid,
-          -- Keep the original paid_at timestamp (first time it was marked paid)
-          -- rather than overwriting it each time the user toggles the record.
-          paid_at = CASE WHEN EXCLUDED.paid THEN COALESCE(payment_records.paid_at, EXCLUDED.paid_at) ELSE NULL END
+          paid_at = CASE
+            WHEN NOT EXCLUDED.paid THEN NULL
+            WHEN ${paidAtGiven}::boolean THEN EXCLUDED.paid_at
+            ELSE COALESCE(payment_records.paid_at, EXCLUDED.paid_at)
+          END
         RETURNING *, NULL::text AS notes
       `;
     }

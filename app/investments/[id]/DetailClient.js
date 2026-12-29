@@ -425,11 +425,28 @@ export default function DetailClient({
       .catch((err) => setWithdrawalError(err.message || 'Could not load withdrawals.'));
   }, [i.id, isRecurring]);
 
+  // The date picked here, else the saved paid date, else the due date (today if that is still to come).
+  const paidDateFor = (slot) => {
+    const picked = manualPaidDate[slot.period_label];
+    if (picked) return picked;
+    const record = paymentRecords[slot.period_label];
+    if (record?.paid && record.paid_at) return toDateInput(record.paid_at);
+    const due = toDateInput(slot.due_date);
+    const today = toDateInput(new Date());
+    return due > today ? today : due;
+  };
+
   const savePayment = async (slot, { paid, draft }) => {
     setPaymentsError('');
+    const record = paymentRecords[slot.period_label];
+    const selectedDate = paidDateFor(slot);
+    if (paid && manualPaidDate[slot.period_label] && selectedDate > toDateInput(new Date())) {
+      setPaymentsError(`${slot.period_label}: the paid date cannot be in the future.`);
+      return;
+    }
     setTogglingPeriod(slot.period_label);
-    const selectedDate = manualPaidDate[slot.period_label] || slot.due_date;
-    const amount = draft?.amount != null && draft.amount !== '' ? Number(draft.amount) : Number(slot.amount);
+    const savedAmount = record?.paid && record.amount != null ? record.amount : slot.amount;
+    const amount = draft?.amount != null && draft.amount !== '' ? Number(draft.amount) : Number(savedAmount);
     try {
       const res = await fetch(`/api/investments/${i.id}/payments`, {
         method: 'POST',
@@ -447,11 +464,13 @@ export default function DetailClient({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not update payment record.');
       setPaymentRecords((prev) => ({ ...prev, [slot.period_label]: data.record }));
-      setMetalDrafts((prev) => {
+      const withoutSlot = (prev) => {
         const next = { ...prev };
         delete next[slot.period_label];
         return next;
-      });
+      };
+      setMetalDrafts(withoutSlot);
+      setManualPaidDate(withoutSlot);
       if (isMetalScheme) router.refresh();
     } catch (err) {
       setPaymentsError(err.message || 'Could not update payment record.');
@@ -1927,7 +1946,9 @@ export default function DetailClient({
                   today.setHours(0, 0, 0, 0);
                   const isDue = new Date(slot.due_date) <= today;
                   const isToggling = togglingPeriod === slot.period_label;
-                  const selectedPaidDate = manualPaidDate[slot.period_label] || slot.due_date;
+                  const selectedPaidDate = paidDateFor(slot);
+                  const paidDateChanged = !!paid && selectedPaidDate !== toDateInput(record?.paid_at);
+                  const paidDateId = `paid-on-${idx}`;
                   const storedAmount = record?.amount != null ? String(record.amount) : String(slot.amount);
                   const storedRate = record?.rate_per_gram != null && Number(record.rate_per_gram) > 0 ? String(record.rate_per_gram) : '';
                   const storedManual = record?.grams_manual === true || record?.grams_manual === 't';
@@ -1942,15 +1963,14 @@ export default function DetailClient({
                       </button>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium">{slot.period_label}</p>
-                        {!paid && (
-                          <>
-                            <p className="text-xs text-ink-mute">{dueStatusLabel(slot.due_date, today)}</p>
-                            <div className="mt-1.5 flex items-center gap-2">
-                              <label className="text-2xs text-ink-mute">Paid on</label>
-                              <input type="date" value={selectedPaidDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setManualPaidDate((prev) => ({ ...prev, [slot.period_label]: e.target.value }))} disabled={!paymentsWritable || isToggling} className="text-xs px-2 py-1 rounded-md border border-edge bg-paper-card" />
-                            </div>
-                          </>
-                        )}
+                        {!paid && <p className="text-xs text-ink-mute">{dueStatusLabel(slot.due_date, today)}</p>}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <label htmlFor={paidDateId} className="text-2xs text-ink-mute">Paid on</label>
+                          <input id={paidDateId} type="date" value={selectedPaidDate} max={toDateInput(new Date())} onChange={(e) => setManualPaidDate((prev) => ({ ...prev, [slot.period_label]: e.target.value }))} disabled={!paymentsWritable || isToggling} className="text-xs px-2 py-1 rounded-md border border-edge bg-paper-card" />
+                          {paidDateChanged && !isMetalScheme && (
+                            <button type="button" disabled={isToggling || !paymentsWritable} onClick={() => savePayment(slot, { paid: true })} className="link-more text-xs disabled:opacity-50">Save date</button>
+                          )}
+                        </div>
                         {isMetalScheme && (
                           <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <div>
