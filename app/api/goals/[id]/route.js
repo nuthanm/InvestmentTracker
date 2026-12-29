@@ -4,6 +4,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { parseGoalYear } from '@/lib/goals';
 import { readOptionalTagNames } from '@/lib/tags';
 import { replaceGoalTags } from '@/lib/tag-store';
+import { ensureShareColumns } from '@/lib/share-store';
+import { readHideFromShare } from '@/lib/share-visibility';
 
 export async function PATCH(req, { params }) {
   const me = await getCurrentUser();
@@ -29,6 +31,9 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: err.message || 'Invalid tags.' }, { status: err.status || 400 });
     }
 
+    await ensureShareColumns();
+    const hideFromShare = readHideFromShare(body) ?? null;
+
     let rows;
     try {
       const asOf = forLiquidity
@@ -46,7 +51,8 @@ export async function PATCH(req, { params }) {
           for_liquidity = ${forLiquidity},
           amount_as_of = ${asOf},
           goal_year = ${goalYear},
-          recurring_yearly = ${recurringYearly}
+          recurring_yearly = ${recurringYearly},
+          hide_from_share = COALESCE(${hideFromShare}, hide_from_share)
         WHERE id = ${params.id} AND user_id = ${me.id}
         RETURNING *
       `;
@@ -68,7 +74,8 @@ export async function PATCH(req, { params }) {
       }
       rows = await sql`
         UPDATE goals
-        SET name = ${name.trim()}, description = ${description?.trim() || null}, target_amount = ${target_amount}, target_date = ${target_date}, icon = ${icon || 'house'}
+        SET name = ${name.trim()}, description = ${description?.trim() || null}, target_amount = ${target_amount}, target_date = ${target_date}, icon = ${icon || 'house'},
+          hide_from_share = COALESCE(${hideFromShare}, hide_from_share)
         WHERE id = ${params.id} AND user_id = ${me.id}
         RETURNING *
       `;

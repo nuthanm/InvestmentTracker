@@ -85,7 +85,7 @@ export default async function ViewInvestmentPage({ params }) {
 
         <div className="rounded-xl border border-edge bg-paper-tint px-4 py-3 mb-4">
           <p className="text-sm font-medium">View only</p>
-          <p className="text-xs text-ink-soft mt-1">These details match the owner’s record. Changes are turned off.</p>
+          <p className="text-xs text-ink-soft mt-1">This is a plan the owner chose to share. Changes are turned off.</p>
         </div>
 
         {closed && (

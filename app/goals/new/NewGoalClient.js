@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Shell from '@/components/Shell';
 import TagField from '@/components/TagField';
+import { ShareToggle } from '@/components/ShareVisibility';
 import Icon from '@/components/Icon';
 import PageHeader from '@/components/PageHeader';
 import { toDateInput } from '@/lib/format';
@@ -48,6 +49,7 @@ export default function NewGoalClient({ user }) {
   const [tags, setTags] = useState([]);
   const [knownTags, setKnownTags] = useState([]);
   const [icon, setIcon] = useState('house');
+  const [hideFromShare, setHideFromShare] = useState(false);
   const [otherLabel, setOtherLabel] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -91,6 +93,7 @@ export default function NewGoalClient({ user }) {
           goal_year: scope === 'year' ? Number(goalYear) : null,
           recurring_yearly: scope === 'year' ? recurringYearly : false,
           tags,
+          hide_from_share: hideFromShare,
         }),
       });
       const data = await res.json();
@@ -255,6 +258,8 @@ export default function NewGoalClient({ user }) {
               </div>
             )}
           </div>
+
+          <ShareToggle hidden={hideFromShare} onChange={setHideFromShare} hiddenNote="Only you see this goal, when signed in. Plans linked to it keep their own setting." />
 
           {error && <p className="text-xs text-danger">{error}</p>}
 

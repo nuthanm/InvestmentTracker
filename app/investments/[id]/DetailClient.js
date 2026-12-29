@@ -43,6 +43,8 @@ import {
 } from '@/lib/investment-lifecycle';
 import { documentBadge, documentPreviewKind, downloadDataUrl } from '@/lib/documents';
 import Icon from '@/components/Icon';
+import { HiddenFromLinkBadge } from '@/components/ShareVisibility';
+import { isHiddenFromShare, saveShareVisibility } from '@/lib/share-visibility';
 import RealReturnsPanel from '@/components/RealReturnsPanel';
 import { computeRealReturns, defaultSlabFor, rememberedTaxDefaults } from '@/lib/real-returns';
 
@@ -173,6 +175,25 @@ export default function DetailClient({
   const [forLiquidity, setForLiquidity] = useState(isLiquiditySaving(i));
   const [savingPurpose, setSavingPurpose] = useState(false);
   const [purposeError, setPurposeError] = useState('');
+
+  const [hideFromShare, setHideFromShare] = useState(isHiddenFromShare(i));
+  const [savingShare, setSavingShare] = useState(false);
+  const [shareError, setShareError] = useState('');
+
+  const toggleShare = async () => {
+    const next = !hideFromShare;
+    setSavingShare(true);
+    setShareError('');
+    try {
+      await saveShareVisibility({ kind: 'investment', ids: [i.id], hidden: next });
+      setHideFromShare(next);
+      router.refresh();
+    } catch (err) {
+      setShareError(err.message);
+    } finally {
+      setSavingShare(false);
+    }
+  };
 
   const togglePurpose = async () => {
     const next = !forLiquidity;
@@ -1003,6 +1024,7 @@ export default function DetailClient({
             <p className="text-xs tracking-wider text-ink-mute uppercase">
               {labelFor(i)}
               {forLiquidity && <span className="ml-2 align-middle text-2xs px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-600 border border-sky-600/30 font-medium tracking-wide">Liquidity</span>}
+              {hideFromShare && <HiddenFromLinkBadge className="ml-2" />}
             </p>
           </div>
           {forLiquidity ? (
@@ -1201,6 +1223,16 @@ export default function DetailClient({
                 </button>
               )}
               {purposeError && <span className="block text-xs text-danger mt-1">{purposeError}</span>}
+            </span>
+          </div>
+          <div className="flex justify-between py-2.5 border-b border-dashed border-edge text-sm gap-3 items-start">
+            <span className="text-ink-soft flex-shrink-0">Share link</span>
+            <span className="flex flex-col items-end gap-0.5 text-right">
+              <span className="font-medium">{hideFromShare ? 'Hidden, only you see this' : 'Shown on your view link'}</span>
+              <button type="button" onClick={toggleShare} disabled={savingShare} className="link-more text-xs disabled:opacity-50">
+                {savingShare ? 'Saving…' : hideFromShare ? 'Show on link' : 'Hide from link'}
+              </button>
+              {shareError && <span role="alert" className="block text-xs text-danger mt-1">{shareError}</span>}
             </span>
           </div>
           {!forLiquidity && !isTransactionType && <Row label="Auto-renew" value={i.auto_renew ? <span className="text-mint-600">on · reminder 30d before</span> : 'off'} />}

@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS goals (
   icon TEXT DEFAULT 'house',
   goal_year INT,                          -- null = common/ongoing; otherwise calendar year
   recurring_yearly BOOLEAN NOT NULL DEFAULT FALSE, -- year goals that repeat each year
+  hide_from_share BOOLEAN NOT NULL DEFAULT FALSE, -- kept off the private view link
   sort_order INT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
@@ -117,6 +118,7 @@ CREATE TABLE IF NOT EXISTS investments (
   auto_renew BOOLEAN DEFAULT FALSE,
   account_holder TEXT DEFAULT 'Self',    -- who owns this investment (e.g. Self, Wife, Father)
   for_liquidity BOOLEAN NOT NULL DEFAULT FALSE, -- cash kept available, not a growth investment
+  hide_from_share BOOLEAN NOT NULL DEFAULT FALSE, -- kept off the private view link; the owner still sees it
   tax_slab_pct NUMERIC(5,2),             -- income-tax slab % before cess; 0 = not taxed; NULL = not set
   inflation_pct NUMERIC(5,2),            -- expected inflation % p.a. for real-return view
   lifecycle_status TEXT NOT NULL DEFAULT 'active', -- active | matured | closed | premature_withdrawal

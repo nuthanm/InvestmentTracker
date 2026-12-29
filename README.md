@@ -15,7 +15,18 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 
 ---
 
-## Recent updates (November 2026)
+## Recent updates (December 2026)
+
+### Choose what the view link shows
+
+- Each investment and goal has a "Show on share link" switch when you add or edit it. Investments can also be switched from their own page.
+- Account > Private view lists every plan and goal, can hide or show plans by account holder, type or tag, and previews the totals the link will show.
+- Hidden plans are left out on the server, so the link's lists, counts, goals and Cash / Gold / Silver / Overall totals never include them. You still see everything when signed in.
+- A goal also leaves the link when all its plans are hidden. The app adds the new columns on first use (`db/migrations/2026-12-29-hide-from-share.sql`).
+
+---
+
+## Earlier updates (November 2026)
 
 ### Design system foundation
 

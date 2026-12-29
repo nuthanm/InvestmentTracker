@@ -9,6 +9,8 @@ import { documentUploadError } from '@/lib/documents';
 import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
 import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
+import { ensureShareColumns } from '@/lib/share-store';
+import { readHideFromShare } from '@/lib/share-visibility';
 
 function missingPaymentRecordsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -99,6 +101,7 @@ export async function PATCH(req, { params }) {
   if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
   try {
+    await ensureShareColumns();
     const currentRows = await sql`
       SELECT *
       FROM investments
@@ -109,6 +112,7 @@ export async function PATCH(req, { params }) {
 
     const current = currentRows[0];
     const body = await req.json();
+    const hideFromShare = readHideFromShare(body) ?? current.hide_from_share;
     const forLiquidity = body.for_liquidity === true || body.for_liquidity === 'true';
     const marketInvestment = isMarketInvestment(body.type_code);
     const metalInvestment = isMetalInvestment(body.type_code);
@@ -188,7 +192,8 @@ export async function PATCH(req, { params }) {
           nominee = ${body.nominee.trim()},
           auto_renew = FALSE,
           account_holder = ${body.account_holder || 'Self'},
-          for_liquidity = TRUE
+          for_liquidity = TRUE,
+          hide_from_share = ${hideFromShare}
         WHERE id = ${params.id} AND user_id = ${me.id}
         RETURNING *
       `;
@@ -236,7 +241,8 @@ export async function PATCH(req, { params }) {
             maturity_date = ${maturityDate.toISOString().slice(0, 10)},
             maturity_value = ${maturityValue},
             auto_renew = FALSE,
-            for_liquidity = FALSE
+            for_liquidity = FALSE,
+            hide_from_share = ${hideFromShare}
           WHERE id = ${params.id} AND user_id = ${me.id}
           RETURNING *
         `;
@@ -283,7 +289,8 @@ export async function PATCH(req, { params }) {
           maturity_date = ${keepScheme ? current.maturity_date : null},
           maturity_value = ${keepScheme ? current.maturity_value : null},
           auto_renew = FALSE,
-          for_liquidity = ${forLiquidity}
+          for_liquidity = ${forLiquidity},
+          hide_from_share = ${hideFromShare}
         WHERE id = ${params.id} AND user_id = ${me.id}
         RETURNING *
       `;
@@ -323,6 +330,7 @@ export async function PATCH(req, { params }) {
             auto_renew = FALSE,
             account_holder = ${body.account_holder || 'Self'},
             for_liquidity = ${forLiquidity},
+            hide_from_share = ${hideFromShare},
             chit_details = ${JSON.stringify(chitWrite.chit_details)}::jsonb
           WHERE id = ${params.id} AND user_id = ${me.id}
           RETURNING *
@@ -402,7 +410,8 @@ export async function PATCH(req, { params }) {
         nominee = ${body.nominee.trim()},
         auto_renew = ${!!body.auto_renew},
         account_holder = ${body.account_holder || 'Self'},
-        for_liquidity = ${forLiquidity}
+        for_liquidity = ${forLiquidity},
+        hide_from_share = ${hideFromShare}
       WHERE id = ${params.id} AND user_id = ${me.id}
       RETURNING *
     `;

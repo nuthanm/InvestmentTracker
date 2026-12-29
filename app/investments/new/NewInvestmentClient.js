@@ -18,6 +18,8 @@ import MetalWastageDiscountFields from '@/components/MetalWastageDiscountFields'
 import { isLiquiditySaving, isMarketInvestment, isMetalInvestment } from '@/lib/investments';
 import { investmentTags } from '@/lib/tags';
 import TagField from '@/components/TagField';
+import { ShareToggle } from '@/components/ShareVisibility';
+import { isHiddenFromShare } from '@/lib/share-visibility';
 import { emptyCustomMonths, isChitInvestment, normalizeChitDetails, prepareChitForSave } from '@/lib/chit';
 import ChitFundFields, { EMPTY_AUCTION, EMPTY_PRIZE_USE, buildChitDraft } from './ChitFundFields';
 import {
@@ -177,6 +179,7 @@ export default function NewInvestmentClient({
   const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || 'Self');
   const [autoRenew, setAutoRenew] = useState(initialInvestment ? !!initialInvestment.auto_renew : true);
   const [forLiquidity, setForLiquidity] = useState(isLiquiditySaving(initialInvestment));
+  const [hideFromShare, setHideFromShare] = useState(isHiddenFromShare(initialInvestment));
   const storedSlab = initialInvestment?.tax_slab_pct;
   const storedInflation = initialInvestment?.inflation_pct;
   const [taxSlabPct, setTaxSlabPct] = useState(
@@ -788,6 +791,7 @@ export default function NewInvestmentClient({
       }
 
       body.tags = tags;
+      body.hide_from_share = hideFromShare;
 
       const res = await fetch(isEditing ? `/api/investments/${initialInvestment.id}` : '/api/investments', {
         method: isEditing ? 'PATCH' : 'POST',
@@ -1500,6 +1504,10 @@ export default function NewInvestmentClient({
             <div className="md:col-span-2">
               <TagField value={tags} onChange={setTags} suggestions={knownTags} />
             </div>
+          </section>
+
+          <section>
+            <ShareToggle hidden={hideFromShare} onChange={setHideFromShare} hiddenNote="Only you see this, when signed in. The link and its totals leave it out." />
           </section>
 
           {!forLiquidity && !isTransactionType && !isChitType && (

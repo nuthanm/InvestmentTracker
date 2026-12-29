@@ -6,6 +6,8 @@ import { isActiveInvestment } from '@/lib/investment-lifecycle';
 import { goalTargetAmount, parseGoalYear } from '@/lib/goals';
 import { readOptionalTagNames } from '@/lib/tags';
 import { attachGoalTags, replaceGoalTags } from '@/lib/tag-store';
+import { ensureShareColumns } from '@/lib/share-store';
+import { readHideFromShare } from '@/lib/share-visibility';
 
 function missingTransactionsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -134,17 +136,20 @@ export async function POST(req) {
       return NextResponse.json({ error: err.message || 'Invalid tags.' }, { status: err.status || 400 });
     }
 
+    await ensureShareColumns();
+    const hideFromShare = readHideFromShare(body) ?? false;
+
     let rows;
     try {
       const asOf = forLiquidity
         ? (String(amount_as_of || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0] || new Date().toISOString().slice(0, 10))
         : null;
       rows = await sql`
-        INSERT INTO goals (user_id, name, description, target_amount, target_date, inflation_pct, icon, for_liquidity, amount_as_of, goal_year, recurring_yearly)
+        INSERT INTO goals (user_id, name, description, target_amount, target_date, inflation_pct, icon, for_liquidity, amount_as_of, goal_year, recurring_yearly, hide_from_share)
         VALUES (
           ${me.id}, ${name.trim()}, ${description?.trim() || null}, ${target_amount},
           ${forLiquidity ? null : target_date}, ${infl}, ${icon || 'house'},
-          ${forLiquidity}, ${asOf}, ${goalYear}, ${recurringYearly}
+          ${forLiquidity}, ${asOf}, ${goalYear}, ${recurringYearly}, ${hideFromShare}
         )
         RETURNING *
       `;
@@ -165,8 +170,8 @@ export async function POST(req) {
         );
       }
       rows = await sql`
-        INSERT INTO goals (user_id, name, description, target_amount, target_date, icon)
-        VALUES (${me.id}, ${name.trim()}, ${description?.trim() || null}, ${target_amount}, ${target_date}, ${icon || 'house'})
+        INSERT INTO goals (user_id, name, description, target_amount, target_date, icon, hide_from_share)
+        VALUES (${me.id}, ${name.trim()}, ${description?.trim() || null}, ${target_amount}, ${target_date}, ${icon || 'house'}, ${hideFromShare})
         RETURNING *
       `;
     }

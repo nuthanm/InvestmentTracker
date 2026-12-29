@@ -29,6 +29,8 @@ import TagList from '@/components/TagList';
 import Icon from '@/components/Icon';
 import PageHeader from '@/components/PageHeader';
 import KpiTile from '@/components/KpiTile';
+import { HiddenFromLinkBadge } from '@/components/ShareVisibility';
+import { isHiddenFromShare } from '@/lib/share-visibility';
 
 const TONE_BG = { mint:'bg-mint-50 text-mint-700', sky:'bg-sky-50 text-sky-600', ember:'bg-ember-50 text-ember-600', honey:'bg-honey-50 text-honey-600', plum:'bg-plum-50 text-plum-600', rose:'bg-rose-50 text-rose-600' };
 
@@ -288,6 +290,7 @@ function InvestmentRow({ investment, idx, href, onDragStart }) {
         <p className="text-sm font-medium truncate">
           {investment.bank} · {investment.plan_name}
           {liquidity && <span className="ml-1.5 align-middle text-2xs px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-600 border border-sky-600/30 font-medium tracking-wide uppercase">Liquidity</span>}
+          {isHiddenFromShare(investment) && <HiddenFromLinkBadge className="ml-1.5" />}
         </p>
         <p className="text-xs text-ink-mute mt-0.5 truncate">
           {isClosedPlan && <span className="text-ink-soft font-medium">{lifecycleLabelText} · </span>}
@@ -407,6 +410,7 @@ function InvestmentTile({ investment, href, onDragStart }) {
           <p className="text-sm font-medium leading-snug min-w-0">{investment.bank} · {investment.plan_name}</p>
           <span className="text-2xs px-1.5 py-0.5 rounded-full bg-paper-tint border border-edge text-ink-soft flex-shrink-0">{liquidity ? 'Liquidity' : categoryLabel(key)}</span>
         </div>
+        {isHiddenFromShare(investment) && <HiddenFromLinkBadge className="mt-1" />}
         {dates && <p className="text-xs text-ink-soft mt-1">{dates}</p>}
         <TagList tags={investment.tags} className="mt-1.5" />
         <p className="text-lg font-medium mt-2">{inr(saved.amount)}</p>
@@ -825,7 +829,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
         {!loading && investments.length === 0 && (
           <div className="text-center py-16">
             <p className="text-base font-medium mb-1">No investments yet</p>
-            <p className="text-sm text-ink-soft mb-5">{readOnly ? 'This portfolio has no investments yet.' : 'Add your first FD, RD, chit fund, mutual fund, or other investment.'}</p>
+            <p className="text-sm text-ink-soft mb-5">{readOnly ? 'There are no investments to show here.' : 'Add your first FD, RD, chit fund, mutual fund, or other investment.'}</p>
             {!readOnly && <Link href="/investments/new" className="btn-primary py-2.5 px-5 rounded-lg text-sm font-medium inline-block">Add an investment</Link>}
           </div>
         )}

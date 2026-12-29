@@ -20,6 +20,8 @@ import { documentUploadError } from '@/lib/documents';
 import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
 import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
+import { ensureShareColumns } from '@/lib/share-store';
+import { readHideFromShare } from '@/lib/share-visibility';
 
 function missingTransactionsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -158,6 +160,7 @@ export async function POST(req) {
   if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   try {
     const body = await req.json();
+    const hideFromShare = readHideFromShare(body) ?? false;
     const forLiquidity = body.for_liquidity === true || body.for_liquidity === 'true';
     const marketInvestment = isMarketInvestment(body.type_code);
     const metalInvestment = isMetalInvestment(body.type_code);
@@ -190,6 +193,8 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Please select a valid goal.' }, { status: 400 });
     }
 
+    await ensureShareColumns();
+
     const documentError = documentUploadError(body.documents);
     if (documentError) {
       return NextResponse.json({ error: documentError }, { status: 400 });
@@ -221,7 +226,7 @@ export async function POST(req) {
           user_id, goal_id, type_code, custom_type, bank, plan_name,
           amount, rate_pct, tenure_months, tenure_days, compounding,
           payment_frequency, start_date, maturity_date, maturity_value, nominee, auto_renew, account_holder,
-          for_liquidity
+          for_liquidity, hide_from_share
         )
         VALUES (
           ${me.id}, ${body.goal_id}, 'OT', 'Savings',
@@ -229,7 +234,7 @@ export async function POST(req) {
           ${balance}, 0, 0, 0, 'simple',
           'lump_sum', ${startDate.toISOString().slice(0, 10)}, NULL, ${balance},
           ${body.nominee.trim()}, false, ${body.account_holder || 'Self'},
-          true
+          true, ${hideFromShare}
         )
         RETURNING *
       `;
@@ -274,7 +279,7 @@ export async function POST(req) {
           user_id, goal_id, type_code, custom_type, bank, plan_name,
           amount, rate_pct, tenure_months, tenure_days, compounding,
           payment_frequency, start_date, maturity_date, maturity_value, nominee, auto_renew, account_holder,
-          for_liquidity
+          for_liquidity, hide_from_share
         )
         VALUES (
           ${me.id}, ${body.goal_id}, ${body.type_code}, ${body.custom_type || null},
@@ -282,7 +287,7 @@ export async function POST(req) {
           ${schemeMonthly}, 0, ${schemeMonths}, 0, 'simple',
           'monthly', ${startDate.toISOString().slice(0, 10)}, ${maturityDate.toISOString().slice(0, 10)}, ${maturityValue},
           ${body.nominee.trim()}, false, ${body.account_holder || 'Self'},
-          false
+          false, ${hideFromShare}
         )
         RETURNING *
       `;
@@ -361,7 +366,7 @@ export async function POST(req) {
           user_id, goal_id, type_code, custom_type, bank, plan_name,
           amount, rate_pct, tenure_months, tenure_days, compounding,
           payment_frequency, start_date, maturity_date, maturity_value, nominee, auto_renew, account_holder,
-          for_liquidity
+          for_liquidity, hide_from_share
         )
         VALUES (
           ${me.id}, ${body.goal_id}, ${body.type_code}, ${body.custom_type || null},
@@ -369,7 +374,7 @@ export async function POST(req) {
           ${startingAmount}, 0, 0, 0, 'quarterly',
           'lump_sum', ${startDate.toISOString().slice(0, 10)}, NULL, NULL,
           ${body.nominee.trim()}, false, ${body.account_holder || 'Self'},
-          ${forLiquidity}
+          ${forLiquidity}, ${hideFromShare}
         )
         RETURNING *
       `;
@@ -431,7 +436,7 @@ export async function POST(req) {
             user_id, goal_id, type_code, custom_type, bank, plan_name,
             amount, rate_pct, tenure_months, tenure_days, compounding,
             payment_frequency, start_date, maturity_date, maturity_value, nominee, auto_renew, account_holder,
-            for_liquidity, chit_details
+            for_liquidity, hide_from_share, chit_details
           )
           VALUES (
             ${me.id}, ${body.goal_id}, 'CHIT', NULL,
@@ -440,7 +445,7 @@ export async function POST(req) {
             ${chitWrite.payment_frequency},
             ${startDate.toISOString().slice(0, 10)}, ${maturityDate.toISOString().slice(0, 10)}, ${chitWrite.maturity_value},
             ${body.nominee.trim()}, false, ${body.account_holder || 'Self'},
-            ${forLiquidity},
+            ${forLiquidity}, ${hideFromShare},
             ${JSON.stringify(chitWrite.chit_details)}::jsonb
           )
           RETURNING *
@@ -515,7 +520,7 @@ export async function POST(req) {
         user_id, goal_id, type_code, custom_type, bank, plan_name,
         amount, rate_pct, tenure_months, tenure_days, compounding,
         payment_frequency, start_date, maturity_date, maturity_value, nominee, auto_renew, account_holder,
-        for_liquidity
+        for_liquidity, hide_from_share
       )
       VALUES (
         ${me.id}, ${body.goal_id}, ${body.type_code}, ${body.custom_type || null},
@@ -524,7 +529,7 @@ export async function POST(req) {
         ${paymentFrequency},
         ${startDate.toISOString().slice(0, 10)}, ${maturityDate.toISOString().slice(0, 10)}, ${maturityValue},
         ${body.nominee.trim()}, ${!!body.auto_renew}, ${body.account_holder || 'Self'},
-        ${forLiquidity}
+        ${forLiquidity}, ${hideFromShare}
       )
       RETURNING *
     `;

@@ -7,7 +7,7 @@ const fmtGrams = (value) => {
   return `${n.toFixed(n % 1 === 0 ? 0 : 3)} g`;
 };
 
-function CashSection({ cash, avgRate }) {
+function CashSection({ cash, avgRate, title, note }) {
   const pct = (amount) => (cash.held > 0 ? (Math.max(0, amount) / cash.held) * 100 : 0);
   const parts = [
     { key: 'available', label: 'Available', tone: 'plum', amount: cash.available, hint: 'Savings kept aside, ready to use' },
@@ -18,9 +18,9 @@ function CashSection({ cash, avgRate }) {
   return (
     <section className="home-hero" aria-labelledby="home-cash-title">
       <div className="min-w-0">
-        <h2 id="home-cash-title" className="home-hero-label flex items-center gap-1.5"><Icon name="wallet" size={15} />My cash</h2>
+        <h2 id="home-cash-title" className="home-hero-label flex items-center gap-1.5"><Icon name="wallet" size={15} />{title}</h2>
         <p className="text-3xl md:text-[2.6rem] font-bold leading-tight tracking-tight mt-1 tabular-nums">{inr(cash.held)}</p>
-        <p className="text-xs text-ink-mute mt-0.5">Gold and silver not included</p>
+        <p className="text-xs text-ink-mute mt-0.5">{note}</p>
         <div className="mt-3 pt-3 border-t border-edge">
           <p className="text-xs text-ink-soft">Projected at maturity</p>
           <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-0.5">
@@ -61,12 +61,12 @@ function MetalSection({ metal, label, data }) {
   );
 }
 
-function OverallSection({ cash, gold, silver, overall }) {
+function OverallSection({ cash, gold, silver, overall, shared }) {
   const parts = [
     { key: 'cash', label: 'Cash', amount: cash.held },
     { key: 'gold', label: 'Gold', amount: gold.held },
     { key: 'silver', label: 'Silver', amount: silver.held },
-  ].map((part) => ({ ...part, pct: overall.held > 0 ? (part.amount / overall.held) * 100 : 0 }));
+  ].filter((part) => !shared || part.amount > 0).map((part) => ({ ...part, pct: overall.held > 0 ? (part.amount / overall.held) * 100 : 0 }));
   // Gold bonds can carry a maturity value; physical metal has no projection, so it stays at cost.
   const metalHeld = gold.held + silver.held;
   const metalsAtCost = metalHeld > 0 && Math.round(gold.projected + silver.projected) === Math.round(metalHeld);
@@ -77,7 +77,7 @@ function OverallSection({ cash, gold, silver, overall }) {
         <div>
           <h2 id="home-overall-title" className="home-hero-label flex items-center gap-1.5"><Icon name="layers" size={15} />Overall</h2>
           <p className="text-2xl font-bold tracking-tight tabular-nums mt-1">{inr(overall.held)}</p>
-          <p className="text-xs text-ink-mute">Cash, gold and silver together</p>
+          <p className="text-xs text-ink-mute">{shared ? 'Everything in this view' : 'Cash, gold and silver together'}</p>
         </div>
         <div className="sm:text-right">
           <p className="text-xs text-ink-soft">Projected at maturity</p>
@@ -102,16 +102,30 @@ function OverallSection({ cash, gold, silver, overall }) {
   );
 }
 
-/** Home summary: cash first and on its own, then gold, then silver, then everything together. */
-export default function PortfolioSections({ summary, avgRate }) {
+/**
+ * Home and view link summary: cash first and on its own, then gold, then silver, then everything together.
+ * On the view link (`shared`) an empty metal is left out: "nothing invested" could be untrue when it is only hidden.
+ */
+export default function PortfolioSections({ summary, avgRate = null, shared = false }) {
+  const metals = [
+    { metal: 'gold', label: 'Gold', data: summary.gold },
+    { metal: 'silver', label: 'Silver', data: summary.silver },
+  ].filter(({ data }) => !shared || data.held > 0 || data.grams > 0);
+
   return (
     <>
-      <CashSection cash={summary.cash} avgRate={avgRate} />
-      <div className="metal-sections">
-        <MetalSection metal="gold" label="Gold" data={summary.gold} />
-        <MetalSection metal="silver" label="Silver" data={summary.silver} />
-      </div>
-      <OverallSection {...summary} />
+      <CashSection
+        cash={summary.cash}
+        avgRate={avgRate}
+        title={shared ? 'Cash' : 'My cash'}
+        note={shared ? 'Counted apart from any gold or silver' : 'Gold and silver not included'}
+      />
+      {metals.length > 0 && (
+        <div className="metal-sections">
+          {metals.map((item) => <MetalSection key={item.metal} {...item} />)}
+        </div>
+      )}
+      <OverallSection {...summary} shared={shared} />
     </>
   );
 }

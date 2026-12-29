@@ -14,6 +14,8 @@ import { investmentTags } from '@/lib/tags';
 import Icon from '@/components/Icon';
 import PageHeader from '@/components/PageHeader';
 import KpiTile from '@/components/KpiTile';
+import { HiddenFromLinkBadge, ShareToggle } from '@/components/ShareVisibility';
+import { isHiddenFromShare, goalHiddenByPlans } from '@/lib/share-visibility';
 
 const FILL_COLORS = ['#0F6E56', '#185FA5', '#993C1D', '#854F0B', '#3C3489', '#72243E'];
 const ICONS = ['house', 'car', 'education', 'travel', 'wedding', 'other'];
@@ -240,6 +242,7 @@ function GoalCard({
   const savingsPace = getSavingsPace(tgt, g.target_date, cur);
   const { hostRef, originRef } = useCelebrateOnce(`goal-${g.id}`, reached);
   const compact = layout === 'list' && !isEditing;
+  const offLink = isHiddenFromShare(g) || goalHiddenByPlans(g, investments);
 
   return (
     <div
@@ -340,6 +343,11 @@ function GoalCard({
               ))}
             </div>
           </div>
+          <ShareToggle
+            hidden={editForm.hideFromShare}
+            onChange={(hideFromShare) => setEditForm((f) => ({ ...f, hideFromShare }))}
+            hiddenNote="Only you see this goal, when signed in. Plans linked to it keep their own setting."
+          />
           {editError && <p className="text-xs text-danger">{editError}</p>}
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onCancelEdit}
@@ -360,6 +368,7 @@ function GoalCard({
                   <span className="text-sm font-medium truncate">{g.name}</span>
                   {liquidity ? <GoalAttrTag>Liquidity</GoalAttrTag> : null}
                   {recurring ? <GoalAttrTag>Yearly</GoalAttrTag> : null}
+                  {offLink ? <HiddenFromLinkBadge /> : null}
                 </div>
                 <p className="text-xs text-ink-mute mt-0.5 truncate">
                   {inr(cur)} of {inr(tgt)}
@@ -381,6 +390,7 @@ function GoalCard({
                 <span className="text-sm font-medium">{g.name}</span>
                 {liquidity ? <GoalAttrTag>Liquidity</GoalAttrTag> : null}
                 {recurring ? <GoalAttrTag>Yearly</GoalAttrTag> : null}
+                {offLink ? <HiddenFromLinkBadge /> : null}
                 {nearGoal && <span className="pulse-soft text-2xs bg-mint-50 text-mint-700 px-1.5 py-0.5 rounded-full">near goal</span>}
                 {reached && <span className="text-2xs bg-mint-600 text-paper px-1.5 py-0.5 rounded-full">reached! 👏</span>}
               </div>
@@ -517,7 +527,7 @@ export default function GoalsClient({ user }) {
   const [editForm, setEditForm] = useState({
     name: '', description: '', amount: '', inflationPct: '0', date: '', icon: 'house',
     forLiquidity: false, amountAsOf: '', baseAmount: '', scope: 'common', goalYear: CURRENT_YEAR,
-    recurringYearly: false, tags: [],
+    recurringYearly: false, tags: [], hideFromShare: false,
   });
   const [knownTags, setKnownTags] = useState([]);
   const [editError, setEditError] = useState('');
@@ -632,6 +642,7 @@ export default function GoalsClient({ user }) {
       goalYear: year || CURRENT_YEAR,
       recurringYearly: year != null && isRecurringYearlyGoal(g),
       tags: investmentTags(g).map((tag) => tag.name),
+      hideFromShare: isHiddenFromShare(g),
     });
     setEditError('');
   };
@@ -673,6 +684,7 @@ export default function GoalsClient({ user }) {
           goal_year: editForm.scope === 'year' ? Number(editForm.goalYear) : null,
           recurring_yearly: editForm.scope === 'year' ? !!editForm.recurringYearly : false,
           tags: editForm.tags || [],
+          hide_from_share: !!editForm.hideFromShare,
         }),
       });
       const data = await res.json();

@@ -1,6 +1,8 @@
 import { unstable_noStore as noStore } from 'next/cache';
 import ViewShell from '@/components/ViewShell';
 import { getViewAccess, loadViewPortfolio, viewLinkIsActive } from '@/lib/view-access';
+import PortfolioSections from '@/app/home/PortfolioSections';
+import { summarizePortfolio } from '@/lib/portfolio-summary';
 import InvestmentsClient from '@/app/investments/InvestmentsClient';
 import ViewUnlockClient from './ViewUnlockClient';
 import { inr, fmtDate } from '@/lib/format';
@@ -55,10 +57,14 @@ export default async function ViewPortfolioPage({ params }) {
         <div className="rounded-xl border border-edge bg-paper-tint px-4 py-3 mb-4">
           <p className="text-sm font-medium">View only</p>
           <p className="text-xs text-ink-soft mt-1">
-            You can see the same investments and goals. Adding, editing, deleting, payments, and export stay off.
+            This view shows what the owner chose to share, and the totals count only that. Adding, editing, deleting, payments, and export stay off.
             This view closes on this device after {expiresLabel}.
           </p>
         </div>
+
+        {portfolio.investments.length > 0 && (
+          <PortfolioSections summary={summarizePortfolio(portfolio.investments)} shared />
+        )}
 
         {portfolio.goals.length > 0 && (
           <section className="mb-2">

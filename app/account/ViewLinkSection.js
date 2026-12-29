@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/Toast';
+import ShareChecklist from './ShareChecklist';
 
 function formatWhen(value) {
   if (!value) return '';
@@ -85,7 +86,7 @@ export default function ViewLinkSection() {
       <div className="bg-paper-card border border-edge rounded-2xl mb-5 px-4 py-3.5">
         <p className="text-sm">View link</p>
         <p className="text-xs text-ink-soft mt-1">
-          Generate a private link and a random password. Anyone with both can see this portfolio, and they cannot add, edit, delete, or export it. Your login stays yours.
+          Generate a private link and a random password. Anyone with both can see the plans and goals you leave on it, and they cannot add, edit, delete, or export it. Your login stays yours.
         </p>
 
         {status?.active && !issued && (
@@ -158,6 +159,8 @@ export default function ViewLinkSection() {
             </div>
           </div>
         )}
+
+        <ShareChecklist />
       </div>
     </>
   );
