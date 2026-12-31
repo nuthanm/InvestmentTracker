@@ -19,6 +19,7 @@ import { getLifecycleLabel, isClosedLifecycleStatus, isPrematureWithdrawalStatus
 import { investmentTags } from '@/lib/tags';
 import TagList from '@/components/TagList';
 import Icon from '@/components/Icon';
+import MaturityRow from '@/components/MaturityRow';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -249,6 +250,7 @@ export default async function ViewInvestmentPage({ params }) {
                   </div>
                 );
               })}
+              <MaturityRow investment={investment} />
             </div>
           </section>
         )}

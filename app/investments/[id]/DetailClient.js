@@ -49,6 +49,7 @@ import {
 } from '@/lib/investment-lifecycle';
 import { documentBadge, documentPreviewKind, downloadDataUrl } from '@/lib/documents';
 import Icon from '@/components/Icon';
+import MaturityRow from '@/components/MaturityRow';
 import { HiddenFromLinkBadge } from '@/components/ShareVisibility';
 import { isHiddenFromShare, saveShareVisibility } from '@/lib/share-visibility';
 import RealReturnsPanel from '@/components/RealReturnsPanel';
@@ -2041,6 +2042,7 @@ export default function DetailClient({
                     </div>
                   );
                 })}
+                <MaturityRow investment={planNow} />
               </div>
             )}
           </section>
