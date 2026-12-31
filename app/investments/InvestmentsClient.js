@@ -186,7 +186,7 @@ function FilterChip({ active, onClick, title, name, count = null, amount = null 
       className={`filter-chip ${active ? 'on' : ''}`}
     >
       <span className="filter-chip-name">{name}</span>
-      {count != null && <span className="filter-chip-count">{count}</span>}
+      {count != null && <span className="filter-chip-count">{count} {count === 1 ? 'plan' : 'plans'}</span>}
       {amount != null && <span className="filter-chip-amount">{amount}</span>}
     </button>
   );

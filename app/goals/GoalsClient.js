@@ -120,14 +120,20 @@ function YearStatsChart({ title, rows }) {
                   <p className="mt-1 text-xs text-ink-mute truncate">{parts.join(' · ')}</p>
                 )}
               </div>
-              <p className="flex-shrink-0 text-xs text-ink-mute tabular-nums w-14 text-right">
-                {row.total}
-              </p>
+              <GoalCount count={row.total} />
             </div>
           );
         })}
       </div>
     </section>
+  );
+}
+
+function GoalCount({ count }) {
+  return (
+    <span className="text-xs font-medium px-2 py-1 rounded-full bg-paper-card border border-edge text-ink-soft flex-shrink-0">
+      {count} {count === 1 ? 'goal' : 'goals'}
+    </span>
   );
 }
 
@@ -369,6 +375,8 @@ function GoalCard({
                   {liquidity ? <GoalAttrTag>Liquidity</GoalAttrTag> : null}
                   {recurring ? <GoalAttrTag>Yearly</GoalAttrTag> : null}
                   {offLink ? <HiddenFromLinkBadge /> : null}
+                  {nearGoal && <span className="pulse-soft text-2xs bg-mint-50 text-mint-700 px-1.5 py-0.5 rounded-full">near goal</span>}
+                  {reached && <span className="text-2xs bg-mint-600 text-paper px-1.5 py-0.5 rounded-full">reached! 👏</span>}
                 </div>
                 <p className="text-xs text-ink-mute mt-0.5 truncate">
                   {inr(cur)} of {inr(tgt)}
@@ -878,16 +886,16 @@ export default function GoalsClient({ user }) {
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 items-start">
               <section>
-                <div className="flex items-baseline justify-between gap-2 mb-3">
+                <div className="flex items-center justify-between gap-2 mb-3">
                   <h2 className="text-base font-medium tracking-tight">Life goal</h2>
-                  <span className="text-xs text-ink-mute">{commonGoals.length}</span>
+                  <GoalCount count={commonGoals.length} />
                 </div>
                 {renderGoalList(commonGoals, 'common')}
               </section>
               <section>
-                <div className="flex items-baseline justify-between gap-2 mb-3">
+                <div className="flex items-center justify-between gap-2 mb-3">
                   <h2 className="text-base font-medium tracking-tight">{CURRENT_YEAR}</h2>
-                  <span className="text-xs text-ink-mute">{currentYearGoals.length}</span>
+                  <GoalCount count={currentYearGoals.length} />
                 </div>
                 {renderGoalList(currentYearGoals, 'current')}
               </section>
@@ -909,9 +917,7 @@ export default function GoalsClient({ user }) {
                           <p className="text-xs text-ink-mute">Coming up</p>
                         </div>
                       </div>
-                      <span className="text-xs font-medium px-2 py-1 rounded-full bg-paper-card border border-edge text-ink-soft flex-shrink-0">
-                        {yearGoals.length} {yearGoals.length === 1 ? 'goal' : 'goals'}
-                      </span>
+                      <GoalCount count={yearGoals.length} />
                     </div>
                     {renderGoalList(yearGoals, `future-${year}`)}
                   </div>

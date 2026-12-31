@@ -135,7 +135,7 @@ input:focus, select:focus, textarea:focus {
   display: inline-flex;
   align-items: baseline;
   gap: 0.35rem;
-  max-width: 11.5rem;
+  max-width: 14rem;
   padding: 0.45rem 0.7rem;
   border: 1px solid rgb(var(--c-edge));
   background: rgb(var(--c-card));
@@ -165,6 +165,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .filter-chip-count {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: rgb(var(--c-ink-mute));
   font-variant-numeric: tabular-nums;
 }
