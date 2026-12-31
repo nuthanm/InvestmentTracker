@@ -351,14 +351,17 @@ export default function AccountClient({ user }) {
             )}
           </div>
 
-          <div className="px-4 py-3.5 flex justify-between items-center">
+          <div className="px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
             <div>
               <p className="text-sm">Export your data</p>
-              <p className="text-xs text-ink-soft mt-0.5">Download all your records as CSV. No data is removed.</p>
+              <p className="text-xs text-ink-soft mt-0.5">PDF is a report with charts for reading. CSV has all your records. No data is removed.</p>
             </div>
-            <button onClick={exportData} disabled={exportLoading} className="text-xs px-3 py-2 rounded-lg border border-edge">
-              {exportLoading ? 'Preparing…' : 'Export (CSV)'}
-            </button>
+            <div className="flex gap-2">
+              <a href="/report" target="_blank" rel="noopener" className="text-xs px-3 py-2 rounded-lg border border-edge">Export (PDF)</a>
+              <button onClick={exportData} disabled={exportLoading} className="text-xs px-3 py-2 rounded-lg border border-edge">
+                {exportLoading ? 'Preparing…' : 'Export (CSV)'}
+              </button>
+            </div>
           </div>
 
           {mfaError && <p className="px-4 pb-3 text-xs text-danger">{mfaError}</p>}
