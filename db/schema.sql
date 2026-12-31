@@ -145,6 +145,7 @@ CREATE TABLE IF NOT EXISTS investments (
   for_liquidity BOOLEAN NOT NULL DEFAULT FALSE, -- cash kept available, not a growth investment
   hide_from_share BOOLEAN NOT NULL DEFAULT FALSE, -- kept off the private view link; the owner still sees it
   paid_from TEXT,                        -- bank the contributions are paid from; NULL = the plan's own bank
+  debit_day SMALLINT,                    -- day of month later payments are deducted; NULL = same day as start_date
   tax_slab_pct NUMERIC(5,2),             -- income-tax slab % before cess; 0 = not taxed; NULL = not set
   inflation_pct NUMERIC(5,2),            -- expected inflation % p.a. for real-return view
   lifecycle_status TEXT NOT NULL DEFAULT 'active', -- active | matured | closed | premature_withdrawal

@@ -15,7 +15,7 @@ import {
 import RealReturnsPanel from '@/components/RealReturnsPanel';
 import MetalInvoiceDetails from '@/components/MetalInvoiceDetails';
 import MetalWastageDiscountFields from '@/components/MetalWastageDiscountFields';
-import { isLiquiditySaving, isMarketInvestment, isMetalInvestment, isMetalScheme } from '@/lib/investments';
+import { isLiquiditySaving, isMarketInvestment, isMetalInvestment, isMetalScheme, monthlyDueDate } from '@/lib/investments';
 import { listBanks } from '@/lib/bank-dues';
 import { investmentTags } from '@/lib/tags';
 import TagField from '@/components/TagField';
@@ -180,6 +180,7 @@ export default function NewInvestmentClient({
   const [nominee, setNominee] = useState(initialInvestment?.nominee || '');
   const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || 'Self');
   const [paidFrom, setPaidFrom] = useState(initialInvestment?.paid_from || '');
+  const [debitDay, setDebitDay] = useState(initialInvestment?.debit_day ? String(initialInvestment.debit_day) : '');
   const [knownBanks, setKnownBanks] = useState([]);
   useEffect(() => {
     let cancelled = false;
@@ -817,6 +818,7 @@ export default function NewInvestmentClient({
       body.tags = tags;
       body.hide_from_share = hideFromShare;
       if (showPaidFrom) body.paid_from = paidFrom.trim();
+      body.debit_day = showDebitDay && debitDay ? Number(debitDay) : null;
 
       const res = await fetch(isEditing ? `/api/investments/${initialInvestment.id}` : '/api/investments', {
         method: isEditing ? 'PATCH' : 'POST',
@@ -837,6 +839,10 @@ export default function NewInvestmentClient({
   const showPaidFrom = !forLiquidity && (isMetalType
     ? acquisitionFlow === 'scheme_monthly' || isMetalScheme(initialInvestment)
     : !isMarketType && (isChitType || effectiveFrequency !== 'lump_sum'));
+  const showDebitDay = showPaidFrom && (isMetalType || isChitType || effectiveFrequency === 'monthly');
+  const debitDates = showDebitDay && startDateInput
+    ? [0, 1, 2].map((n) => fmtDate(monthlyDueDate({ start_date: startDateInput, debit_day: debitDay }, n)))
+    : null;
 
   const amountLabel = effectiveFrequency === 'monthly' ? 'Monthly contribution (₹)' : effectiveFrequency === 'yearly' ? 'Yearly contribution (₹)' : 'Amount (₹)';
   const amountPlaceholder = effectiveFrequency === 'monthly' ? '5000' : effectiveFrequency === 'yearly' ? '150000' : '300000';
@@ -991,10 +997,20 @@ export default function NewInvestmentClient({
 
           <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-ink-soft mb-1.5">{forLiquidity ? 'As of' : (isMetalType ? 'Date of purchase' : (isMarketType ? 'Holding start / first trade date' : 'Start / debit date'))}<span className="text-danger ml-0.5">*</span></label>
+              <label className="block text-xs text-ink-soft mb-1.5">{forLiquidity ? 'As of' : (isMetalType ? 'Date of purchase' : (isMarketType ? 'Holding start / first trade date' : 'Opening date'))}<span className="text-danger ml-0.5">*</span></label>
               <input type="date" value={startDateInput} onChange={(e) => setStartDateInput(e.target.value)} className="field-input" />
-              <p className="text-xs text-ink-mute mt-1">{forLiquidity ? 'Date this balance is true.' : (isMetalType ? 'Date of the first purchase (add more later).' : (isMarketType ? 'Used as the opening date for this holding and the default date for the first buy.' : 'For monthly/yearly plans, this date sets the recurring debit day anchor.'))}</p>
+              <p className="text-xs text-ink-mute mt-1">{forLiquidity ? 'Date this balance is true.' : (isMetalType ? 'Date of the first purchase (add more later).' : (isMarketType ? 'Used as the opening date for this holding and the default date for the first buy.' : 'For monthly and yearly plans, the first payment is on this date.'))}</p>
             </div>
+            {showDebitDay && (
+              <div>
+                <label htmlFor="debit-day" className="block text-xs text-ink-soft mb-1.5">Deducted on <span className="text-2xs text-ink-mute">optional</span></label>
+                <select id="debit-day" value={debitDay} onChange={(e) => setDebitDay(e.target.value)} className="field-input">
+                  <option value="">Same day as the opening date</option>
+                  {Array.from({ length: 31 }, (_, n) => <option key={n + 1} value={String(n + 1)}>Day {n + 1} of each month</option>)}
+                </select>
+                {debitDates && <p className="text-xs text-ink-mute mt-1">Payments: {debitDates.join(', ')} and so on. The maturity date stays the same.</p>}
+              </div>
+            )}
           </section>
 
           {forLiquidity ? (

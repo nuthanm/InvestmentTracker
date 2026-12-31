@@ -22,6 +22,10 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 - Home adds up unpaid contributions for the coming month by bank, with the date each is needed by. A plan with nothing due this month shows its next payment. It also lists the next 5 payments and maturities.
 - "Paid from" on a monthly or yearly plan names the bank you pay from. Leave it empty when it is the plan's own bank. It is never sent to the view link. The app adds the column on first use (`db/migrations/2026-12-31-add-paid-from.sql`).
 
+### A deduction day that differs from the opening date
+
+- Monthly plans have an optional "Deducted on" day. The first payment stays on the opening date and later ones fall on that day of each following month (or the month's last day). Maturity does not change. The app adds the column on first use (`db/migrations/2026-12-31-add-debit-day.sql`).
+
 ### Choose what the view link shows
 
 - Each investment and goal has a "Show on share link" switch when you add or edit it. Investments can also be switched from their own page.

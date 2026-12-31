@@ -21,6 +21,7 @@ import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
 import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
 import { ensureShareColumns } from '@/lib/share-store';
+import { ensureDebitDayColumn, readDebitDay, saveDebitDay } from '@/lib/debit-day';
 import { ensurePaidFromColumn, readPaidFrom, savePaidFrom } from '@/lib/paid-from';
 import { readHideFromShare } from '@/lib/share-visibility';
 
@@ -208,17 +209,26 @@ export async function POST(req) {
       return NextResponse.json({ error: err.message || 'Tags are invalid.' }, { status: 400 });
     }
     let paidFrom;
+    let debitDay;
     try {
       paidFrom = readPaidFrom(body);
+      debitDay = readDebitDay(body);
     } catch (err) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
     if (paidFrom !== undefined) await ensurePaidFromColumn();
+    if (debitDay !== undefined) await ensureDebitDayColumn();
+    // Payment dates are written before the day itself is saved, so they need the new value.
+    const withDebitDay = (saved) => (debitDay === undefined ? saved : { ...saved, debit_day: debitDay });
     const investmentResponse = async (saved) => {
       let investment = saved;
       if (paidFrom !== undefined) {
         await savePaidFrom({ investmentId: saved.id, userId: me.id, paidFrom });
         investment = { ...saved, paid_from: paidFrom };
+      }
+      if (debitDay !== undefined) {
+        await saveDebitDay({ investmentId: saved.id, userId: me.id, debitDay });
+        investment = withDebitDay(investment);
       }
       if (tagNames === undefined) return NextResponse.json({ investment });
       const tags = await replaceInvestmentTags(me.id, investment.id, tagNames);
@@ -307,7 +317,7 @@ export async function POST(req) {
       const investment = rows[0];
 
       try {
-        await seedPaymentRecords(sql, { investment, userId: me.id });
+        await seedPaymentRecords(sql, { investment: withDebitDay(investment), userId: me.id });
         if (schemePaid > 0) {
           await sql`
             UPDATE payment_records
@@ -475,7 +485,7 @@ export async function POST(req) {
       }
 
       try {
-        await seedPaymentRecords(sql, { investment, userId: me.id });
+        await seedPaymentRecords(sql, { investment: withDebitDay(investment), userId: me.id });
       } catch (err) {
         if (!missingPaymentRecordsTable(err)) throw err;
       }
