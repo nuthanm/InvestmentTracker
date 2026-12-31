@@ -19,7 +19,7 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 
 ### Money to keep in each bank
 
-- Home adds up unpaid contributions for the coming month by bank, with the date each is needed by, and lists the next 5 payments and maturities.
+- Home adds up unpaid contributions for the coming month by bank, with the date each is needed by. A bank with nothing due this month shows its next payment. It also lists the next 5 payments and maturities.
 - "Paid from" on a monthly or yearly plan names the bank you pay from. Leave it empty when it is the plan's own bank. It is never sent to the view link. The app adds the column on first use (`db/migrations/2026-12-31-add-paid-from.sql`).
 
 ### Choose what the view link shows

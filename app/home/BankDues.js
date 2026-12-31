@@ -2,7 +2,8 @@ import Link from 'next/link';
 import Icon from '@/components/Icon';
 import { inr, fmtDate } from '@/lib/format';
 
-function BankCard({ bank }) {
+function BankCard({ bank, until }) {
+  const inParts = bank.firstAmount < bank.upcoming;
   return (
     <div className="min-w-0 rounded-xl border border-edge bg-paper-tint/60 p-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -13,25 +14,24 @@ function BankCard({ bank }) {
       {bank.overdue > 0 && <p className="text-xs text-danger font-medium mt-0.5">{inr(bank.overdue)} overdue, pay now</p>}
       {bank.firstDate && (
         <p className="text-xs text-ember-600 font-medium mt-0.5">
-          {bank.firstAmount < bank.upcoming ? `First ${inr(bank.firstAmount)}` : inr(bank.upcoming)} on or before {fmtDate(bank.firstDate)}
+          {inParts ? `First ${inr(bank.firstAmount)}` : inr(bank.upcoming)} on or before {fmtDate(bank.firstDate)}
         </p>
       )}
-      {bank.next && <p className="text-xs text-ink-soft mt-0.5">Nothing due yet. Next is {inr(bank.next.amount)} on or before {fmtDate(bank.next.date)}</p>}
-      {bank.rows.length > 0 && (
-        <ul className="mt-2 pt-1.5 border-t border-edge">
-          {bank.rows.map((row) => (
-            <li key={row.key}>
-              <Link href={`/investments/${row.id}`} className="flex items-baseline justify-between gap-3 py-1 text-xs hover:underline">
-                <span className="min-w-0">
-                  <span className="block break-words">{row.name}</span>
-                  <span className={row.overdue ? 'text-danger' : 'text-ink-mute'}>{row.overdue ? 'Was due' : 'By'} {fmtDate(row.date)}</span>
-                </span>
-                <span className="tabular-nums font-medium whitespace-nowrap">{inr(row.amount)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {inParts && <p className="text-xs text-ember-600 font-medium mt-0.5">All {inr(bank.total)} on or before {fmtDate(bank.lastDate)}</p>}
+      {bank.afterUntil && <p className="text-xs text-ink-soft mt-0.5">Due after {fmtDate(until)}, so not in the total above</p>}
+      <ul className="mt-2 pt-1.5 border-t border-edge">
+        {bank.rows.map((row) => (
+          <li key={row.key}>
+            <Link href={`/investments/${row.id}`} className="flex items-baseline justify-between gap-3 py-1 text-xs hover:underline">
+              <span className="min-w-0">
+                <span className="block break-words">{row.name}</span>
+                <span className={row.overdue ? 'text-danger' : 'text-ink-mute'}>{row.overdue ? 'Was due' : 'By'} {fmtDate(row.date)}</span>
+              </span>
+              <span className="tabular-nums font-medium whitespace-nowrap">{inr(row.amount)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -46,10 +46,13 @@ export default function BankDues({ dues }) {
           <h2 id="bank-dues-title" className="section-title"><Icon name="wallet" />Keep ready in each bank</h2>
           <p className="text-xs text-ink-mute mt-0.5">Unpaid contributions due up to {fmtDate(dues.until)}</p>
         </div>
-        <p className="text-sm text-ink-soft">Total <b className="text-lg text-ink font-semibold tabular-nums">{inr(dues.total)}</b></p>
+        <div className="text-sm text-ink-soft sm:text-right">
+          <p>Total <b className="text-lg text-ink font-semibold tabular-nums">{inr(dues.total)}</b></p>
+          {dues.laterTotal > 0 && <p className="text-xs">+ {inr(dues.laterTotal)} due later</p>}
+        </div>
       </div>
       <div className="grid sm:grid-cols-2 gap-2.5 items-start">
-        {dues.banks.map((bank) => <BankCard key={bank.key} bank={bank} />)}
+        {dues.banks.map((bank) => <BankCard key={bank.key} bank={bank} until={dues.until} />)}
       </div>
     </section>
   );
