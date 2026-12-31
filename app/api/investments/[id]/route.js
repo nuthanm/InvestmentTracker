@@ -10,6 +10,7 @@ import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
 import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
 import { ensureShareColumns } from '@/lib/share-store';
+import { ensurePaidFromColumn, readPaidFrom, savePaidFrom } from '@/lib/paid-from';
 import { readHideFromShare } from '@/lib/share-visibility';
 
 function missingPaymentRecordsTable(err) {
@@ -156,7 +157,19 @@ export async function PATCH(req, { params }) {
     } catch (err) {
       return NextResponse.json({ error: err.message || 'Tags are invalid.' }, { status: 400 });
     }
-    const investmentResponse = async (investment) => {
+    let paidFrom;
+    try {
+      paidFrom = readPaidFrom(body);
+    } catch (err) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    if (paidFrom !== undefined) await ensurePaidFromColumn();
+    const investmentResponse = async (saved) => {
+      let investment = saved;
+      if (paidFrom !== undefined) {
+        await savePaidFrom({ investmentId: saved.id, userId: me.id, paidFrom });
+        investment = { ...saved, paid_from: paidFrom };
+      }
       if (tagNames === undefined) return NextResponse.json({ investment });
       const tags = await replaceInvestmentTags(me.id, investment.id, tagNames);
       return NextResponse.json({ investment: { ...investment, tags } });

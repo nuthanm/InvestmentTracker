@@ -15,7 +15,8 @@ import {
 import RealReturnsPanel from '@/components/RealReturnsPanel';
 import MetalInvoiceDetails from '@/components/MetalInvoiceDetails';
 import MetalWastageDiscountFields from '@/components/MetalWastageDiscountFields';
-import { isLiquiditySaving, isMarketInvestment, isMetalInvestment } from '@/lib/investments';
+import { isLiquiditySaving, isMarketInvestment, isMetalInvestment, isMetalScheme } from '@/lib/investments';
+import { listBanks } from '@/lib/bank-dues';
 import { investmentTags } from '@/lib/tags';
 import TagField from '@/components/TagField';
 import { ShareToggle } from '@/components/ShareVisibility';
@@ -178,6 +179,16 @@ export default function NewInvestmentClient({
   const [goalId, setGoalId] = useState(initialInvestment?.goal_id || goals[0]?.id || '');
   const [nominee, setNominee] = useState(initialInvestment?.nominee || '');
   const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || 'Self');
+  const [paidFrom, setPaidFrom] = useState(initialInvestment?.paid_from || '');
+  const [knownBanks, setKnownBanks] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/investments')
+      .then((r) => r.json())
+      .then((data) => { if (!cancelled) setKnownBanks(listBanks(data.investments)); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const [autoRenew, setAutoRenew] = useState(initialInvestment ? !!initialInvestment.auto_renew : true);
   const [forLiquidity, setForLiquidity] = useState(isLiquiditySaving(initialInvestment));
   const [knownPeople, setKnownPeople] = useState(PERSON_SUGGESTIONS);
@@ -805,6 +816,7 @@ export default function NewInvestmentClient({
 
       body.tags = tags;
       body.hide_from_share = hideFromShare;
+      if (showPaidFrom) body.paid_from = paidFrom.trim();
 
       const res = await fetch(isEditing ? `/api/investments/${initialInvestment.id}` : '/api/investments', {
         method: isEditing ? 'PATCH' : 'POST',
@@ -820,6 +832,11 @@ export default function NewInvestmentClient({
       setSaving(false);
     }
   };
+
+  const bankIsPayee = isMetalType || isChitType;
+  const showPaidFrom = !forLiquidity && (isMetalType
+    ? acquisitionFlow === 'scheme_monthly' || isMetalScheme(initialInvestment)
+    : !isMarketType && (isChitType || effectiveFrequency !== 'lump_sum'));
 
   const amountLabel = effectiveFrequency === 'monthly' ? 'Monthly contribution (₹)' : effectiveFrequency === 'yearly' ? 'Yearly contribution (₹)' : 'Amount (₹)';
   const amountPlaceholder = effectiveFrequency === 'monthly' ? '5000' : effectiveFrequency === 'yearly' ? '150000' : '300000';
@@ -1517,6 +1534,16 @@ export default function NewInvestmentClient({
               </datalist>
               <p className="text-xs text-ink-mute mt-1">{isMetalType ? 'Who this is for. Counts toward their gold or silver goal.' : 'Whose account / name this investment is in'}</p>
             </div>
+            {showPaidFrom && (
+              <div>
+                <label htmlFor="paid-from" className="block text-xs text-ink-soft mb-1.5">Paid from <span className="text-2xs text-ink-mute">optional</span></label>
+                <input id="paid-from" type="text" list="paid-from-banks" maxLength={80} placeholder={!bankIsPayee && bank.trim() ? bank.trim() : 'Axis, SBI, SIB…'} value={paidFrom} onChange={(e) => setPaidFrom(e.target.value)} className="field-input" />
+                <datalist id="paid-from-banks">
+                  {knownBanks.map((name) => <option key={name} value={name} />)}
+                </datalist>
+                <p className="text-xs text-ink-mute mt-1">{bankIsPayee ? 'The bank you pay from. Home adds it to that bank’s total.' : 'Leave empty if you pay from the same bank as the plan.'}</p>
+              </div>
+            )}
             <div className="md:col-span-2">
               <TagField value={tags} onChange={setTags} suggestions={knownTags} />
             </div>

@@ -1252,6 +1252,7 @@ export default function DetailClient({
             )}
           </div>
           <Row label="Nominee" value={i.nominee} />
+          {isRecurring && !forLiquidity && i.paid_from && <Row label="Paid from" value={i.paid_from} />}
           <Row label="Account holder" value={i.account_holder || 'Self'} />
           <div className="flex justify-between py-2.5 border-b border-dashed border-edge text-sm gap-3 items-start">
             <span className="text-ink-soft flex-shrink-0">Purpose</span>

@@ -7,7 +7,8 @@ import { CoinGlyph, GoalWaterFill, TypeThumbnail, investmentThumbKind } from '@/
 import Icon from '@/components/Icon';
 import KpiTile from '@/components/KpiTile';
 import { inr, inrShort, fmtDate, TYPE_META, toneFor, labelFor, frequencySuffix, toDateInput } from '@/lib/format';
-import { effectiveCurrentValue, effectiveInvestedSoFar, isLiquiditySaving, isMarketInvestment, isMetalInvestment, isLumpSumInvestment, tenureProgress } from '@/lib/investments';
+import { effectiveCurrentValue, effectiveInvestedSoFar, isChitInvestment, isLiquiditySaving, isMarketInvestment, isMetalInvestment, isLumpSumInvestment, maturityAfterWithdrawals, tenureProgress } from '@/lib/investments';
+import { summarizeBankDues } from '@/lib/bank-dues';
 import { summarizePortfolio } from '@/lib/portfolio-summary';
 import { summarizeTags } from '@/lib/tags';
 import TagList from '@/components/TagList';
@@ -19,6 +20,7 @@ import {
 } from '@/lib/investment-lifecycle';
 import PortfolioChart from './PortfolioChart';
 import PortfolioSections from './PortfolioSections';
+import BankDues from './BankDues';
 import MetalGoalForm from './MetalGoalForm';
 import MetalGoalTile from '@/components/MetalGoalTile';
 import { METALS, formatGrams, metalGoalPct, metalGrams, personKey } from '@/lib/metal-goals';
@@ -45,7 +47,7 @@ function eventWhenLabel(date, today) {
   if (diff === 0) return 'Due today';
   if (diff === 1) return 'Due tomorrow';
   if (diff > 1 && diff <= 30) return `Due in ${diff} days`;
-  if (diff < 0) return `Overdue by ${Math.abs(diff)} days`;
+  if (diff < 0) return `Overdue by ${-diff} ${diff === -1 ? 'day' : 'days'}`;
   return fmtDate(date);
 }
 
@@ -98,6 +100,14 @@ function nextRecurringDueDate(inv, today) {
   return null;
 }
 
+const UPCOMING_LIMIT = 5;
+
+/** The next unpaid instalment. A chit's `amount` is the whole chit value, so the schedule comes first. */
+function nextDueAmount(inv) {
+  const next = inv.payment_installments?.find((slot) => !slot.paid);
+  return Number(next?.amount || inv.amount || 0);
+}
+
 /** Contribution dues + maturities for active plans (same source as Upcoming Events). */
 function collectUpcomingEvents(investments, { withinDays = null } = {}) {
   const today = new Date();
@@ -116,9 +126,9 @@ function collectUpcomingEvents(investments, { withinDays = null } = {}) {
         key: `${inv.id}-due-${dateKey(dueDate)}`,
         date: dueDate,
         tag: `${shortType} ${inv.payment_frequency === 'yearly' ? 'yearly' : 'monthly'}`,
-        title: overdue ? `${typeLabel} contribution overdue` : `${typeLabel} contribution due`,
-        detail: `${inv.bank} · ${inv.plan_name}`,
-        amountLine: `${inrShort(inv.amount)} contribution`,
+        title: `${inv.bank} · ${inv.plan_name}`,
+        detail: `${typeLabel} contribution ${overdue ? 'overdue' : 'due'}${inv.paid_from ? ` · from ${inv.paid_from}` : ''}`,
+        amountLine: `${inr(nextDueAmount(inv))} to pay`,
         when: eventWhenLabel(dueDate, today),
         soon: eventIsSoon(dueDate, today),
         href: `/investments/${inv.id}`,
@@ -133,9 +143,10 @@ function collectUpcomingEvents(investments, { withinDays = null } = {}) {
           key: `${inv.id}-maturity-${dateKey(maturityDate)}`,
           date: maturityDate,
           tag: `${shortType} maturity`,
-          title: `${typeLabel} matures`,
-          detail: `${inv.bank} · ${inv.plan_name}`,
-          amountLine: `${inrShort(inv.maturity_value || inv.amount)} projected`,
+          title: `${inv.bank} · ${inv.plan_name}`,
+          detail: `${typeLabel} matures`,
+          // A chit pays out in its pick month, not at the end, and metal has no projected value.
+          amountLine: isChitInvestment(inv.type_code) || isMetalInvestment(inv.type_code) ? null : `${inr(maturityAfterWithdrawals(inv))} at maturity`,
           when: eventWhenLabel(maturityDate, today),
           soon: eventIsSoon(maturityDate, today),
           href: `/investments/${inv.id}`,
@@ -152,7 +163,7 @@ function collectUpcomingEvents(investments, { withinDays = null } = {}) {
 }
 
 function buildUpcomingEvents(investments) {
-  return collectUpcomingEvents(investments).slice(0, 4);
+  return collectUpcomingEvents(investments).slice(0, UPCOMING_LIMIT);
 }
 
 /** Single goal card (gold, silver, or money). */
@@ -437,6 +448,7 @@ export default function HomeClient({ user }) {
 
   const dueWithin30Days = collectUpcomingEvents(activeInvestments, { withinDays: 30 });
   const dueSoonCount = dueWithin30Days.length;
+  const bankDues = summarizeBankDues(activeInvestments);
   const upcomingEvents = buildUpcomingEvents(activeInvestments);
   const tagStats = summarizeTags(activeInvestments, {
     amountOf: effectiveInvestedSoFar,
@@ -495,6 +507,9 @@ export default function HomeClient({ user }) {
             <div className="min-w-0">
               {/* ── Cash · Gold · Silver · Overall ── */}
               <PortfolioSections summary={summary} avgRate={avgRate} />
+
+              {/* ── Money to keep in each bank for coming contributions ── */}
+              <BankDues dues={bankDues} />
 
               {/* ── Snapshot metrics ── */}
               <div className="kpi-grid">
@@ -691,16 +706,16 @@ export default function HomeClient({ user }) {
                   <div className="text-xs text-ink-mute text-center py-2">No upcoming events</div>
                 ) : (
                   <div className="space-y-2">
-                    {upcomingEvents.slice(0, 2).map((event) => (
+                    {upcomingEvents.map((event) => (
                       <Link key={event.key} href={event.href} className={event.soon ? 'event-due-card block rounded-lg p-2 transition text-xs' : 'block border border-edge rounded-lg p-2 bg-paper-tint/60 hover:border-mint-600 transition text-xs'}>
                         <div className="flex items-start justify-between gap-1 mb-1">
-                          <span className="font-medium truncate flex-1">{event.title}</span>
+                          <span className="font-medium min-w-0 break-words flex-1">{event.title}</span>
                           <span className="text-2xs px-1 py-0.5 rounded bg-mint-50 text-mint-700 border border-mint-100 whitespace-nowrap flex-shrink-0">{event.tag}</span>
                         </div>
                         <p className="text-ink-mute truncate mb-1">{event.detail}</p>
                         <div className="flex items-center justify-between gap-2">
                           <span className={event.soon ? 'event-due-badge' : 'text-ember-600 font-medium text-2xs'}>{event.when}</span>
-                          <span className="link-more text-xs">View<Icon name="chevronRight" size={13} /></span>
+                          {event.amountLine && <span className="font-semibold tabular-nums whitespace-nowrap">{event.amountLine}</span>}
                         </div>
                       </Link>
                     ))}
