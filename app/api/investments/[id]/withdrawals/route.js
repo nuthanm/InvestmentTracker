@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { isRecurringFrequency } from '@/lib/investments';
+import { attachPartialWithdrawals, chitSpentPrizeHeld, isChitInvestment, supportsWithdrawals, withdrawalLimit } from '@/lib/investments';
 import { isClosedLifecycleStatus } from '@/lib/investment-lifecycle';
 import { inr } from '@/lib/format';
 
@@ -35,7 +35,7 @@ function dateOnly(value) {
 
 async function loadInvestment(userId, investmentId) {
   const rows = await sql`
-    SELECT id, type_code, payment_frequency, start_date, lifecycle_status
+    SELECT *
     FROM investments
     WHERE id = ${investmentId} AND user_id = ${userId}
     LIMIT 1
@@ -43,7 +43,8 @@ async function loadInvestment(userId, investmentId) {
   return rows[0] || null;
 }
 
-async function paidAndWithdrawn(userId, investmentId) {
+async function paidAndWithdrawn(userId, investment) {
+  const investmentId = investment.id;
   const [paidRows, withdrawnRows] = await Promise.all([
     sql`
       SELECT COALESCE(SUM(amount), 0) AS total
@@ -51,14 +52,38 @@ async function paidAndWithdrawn(userId, investmentId) {
       WHERE investment_id = ${investmentId} AND user_id = ${userId} AND paid = TRUE
     `,
     sql`
-      SELECT COALESCE(SUM(amount), 0) AS total
+      SELECT id, investment_id, amount, withdrawn_on, notes
       FROM partial_withdrawals
       WHERE investment_id = ${investmentId} AND user_id = ${userId}
     `,
   ]);
   const paid = roundMoney(paidRows[0]?.total);
-  const withdrawn = roundMoney(withdrawnRows[0]?.total);
-  return { paid, withdrawn, still: roundMoney(Math.max(0, paid - withdrawn)) };
+  const withdrawn = roundMoney(withdrawnRows.reduce((sum, row) => sum + Number(row.amount || 0), 0));
+  const [plan] = attachPartialWithdrawals([investment], withdrawnRows);
+  const still = chitSpentPrizeHeld(plan)
+    ?? (isChitInvestment(plan.type_code)
+      ? roundMoney(Math.max(0, paid - withdrawn))
+      : withdrawalLimit(plan, { paidTotal: paid }).left);
+  return { paid, withdrawn, still, plan };
+}
+
+function overLimitMessage(investment, limit) {
+  if (limit.source === 'prize') {
+    return limit.left > 0
+      ? `You can withdraw up to ${inr(limit.left)}, what is left of the chit prize.`
+      : 'Nothing is left of this chit prize. It is already withdrawn or marked as spent.';
+  }
+  if (limit.source === 'amount') {
+    return limit.left > 0
+      ? `You can withdraw up to ${inr(limit.left)}, the amount still invested.`
+      : 'The full amount is already withdrawn.';
+  }
+  if (isChitInvestment(investment.type_code) && investment.chit_details?.pick_month) {
+    return `On that date this chit was not taken yet: it is set to month ${investment.chit_details.pick_month}. Use a later date, or change the pick month in Edit investment.`;
+  }
+  return limit.left > 0
+    ? `You can withdraw up to ${inr(limit.left)}, the amount still invested from checked instalments.`
+    : 'Mark the instalments you have paid before recording a withdrawal.';
 }
 
 export async function GET(req, { params }) {
@@ -77,7 +102,7 @@ export async function GET(req, { params }) {
     `;
     let totals = { paid: 0, withdrawn: 0, still: 0 };
     try {
-      totals = await paidAndWithdrawn(me.id, params.id);
+      totals = await paidAndWithdrawn(me.id, investment);
     } catch (err) {
       const msg = String(err?.message || '').toLowerCase();
       if (!(msg.includes('payment_records') && msg.includes('does not exist'))) throw err;
@@ -116,11 +141,11 @@ export async function POST(req, { params }) {
 
   const investment = await loadInvestment(me.id, params.id);
   if (!investment) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
-  if (!isRecurringFrequency(investment.payment_frequency)) {
-    return NextResponse.json({ error: 'Partial withdrawal is only for a recurring plan such as an RD.' }, { status: 400 });
+  if (!supportsWithdrawals(investment)) {
+    return NextResponse.json({ error: 'Withdrawals are not recorded here for this plan. Sell or redeem units or metal, or edit a bank balance.' }, { status: 400 });
   }
   if (isClosedLifecycleStatus(investment.lifecycle_status)) {
-    return NextResponse.json({ error: 'This plan is closed. A partial withdrawal keeps the same plan open.' }, { status: 400 });
+    return NextResponse.json({ error: 'This plan is closed. A withdrawal is only for a plan that stays open.' }, { status: 400 });
   }
 
   try {
@@ -146,13 +171,10 @@ export async function POST(req, { params }) {
       return NextResponse.json({ error: 'Note must be 500 characters or less.' }, { status: 400 });
     }
 
-    const totals = await paidAndWithdrawn(me.id, params.id);
-    if (amount > totals.still + 0.001) {
-      return NextResponse.json({
-        error: totals.still > 0
-          ? `You can withdraw up to ${inr(totals.still)}, the amount still invested from checked instalments.`
-          : 'Mark the instalments you have paid before recording a withdrawal.',
-      }, { status: 400 });
+    const totals = await paidAndWithdrawn(me.id, investment);
+    const limit = withdrawalLimit(totals.plan, { paidTotal: totals.paid, withdrawnOn });
+    if (amount > limit.left + 0.001) {
+      return NextResponse.json({ error: overLimitMessage(investment, limit) }, { status: 400 });
     }
 
     const rows = await sql`
@@ -160,7 +182,7 @@ export async function POST(req, { params }) {
       VALUES (${params.id}, ${me.id}, ${amount}, ${withdrawnOn}, ${notes || null})
       RETURNING id, amount, withdrawn_on, notes
     `;
-    const still = roundMoney(totals.still - amount);
+    const after = await paidAndWithdrawn(me.id, investment);
     return NextResponse.json({
       withdrawal: {
         id: rows[0].id,
@@ -168,9 +190,9 @@ export async function POST(req, { params }) {
         withdrawn_on: dateOnly(rows[0].withdrawn_on),
         notes: rows[0].notes || '',
       },
-      paid_total: totals.paid,
-      withdrawn_total: roundMoney(totals.withdrawn + amount),
-      still_invested: still,
+      paid_total: after.paid,
+      withdrawn_total: after.withdrawn,
+      still_invested: after.still,
     });
   } catch (err) {
     if (missingWithdrawalsTable(err)) {
@@ -212,7 +234,7 @@ export async function DELETE(req, { params }) {
 
     let totals = { paid: 0, withdrawn: 0, still: 0 };
     try {
-      totals = await paidAndWithdrawn(me.id, params.id);
+      totals = await paidAndWithdrawn(me.id, investment);
     } catch (err) {
       const msg = String(err?.message || '').toLowerCase();
       if (!(msg.includes('payment_records') && msg.includes('does not exist'))) throw err;

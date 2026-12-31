@@ -8,7 +8,9 @@ import {
   computeTransactionNetAmount,
   getTransactionTypeLabel,
   isChitInvestment,
+  chitSpentPrizeHeld,
   isLiquiditySaving,
+  maturityAfterWithdrawals,
   isMarketInvestment,
   isMetalInvestment,
   tenureProgress,
@@ -65,7 +67,6 @@ export default async function ViewInvestmentPage({ params }) {
   const recurring = !transactionType && (frequency === 'monthly' || frequency === 'yearly');
   const suffix = chitType ? '' : frequencySuffix(frequency);
   const monthlyPct = (Number(investment.rate_pct) / 12).toFixed(3);
-  const monthlyInterest = (Number(investment.amount) * Number(investment.rate_pct)) / 100 / 12;
   const chitSummary = chitType ? investment.chit_details?.summary : null;
   const schedule = recurring ? buildRecurringPaymentSchedule(investment) : [];
   const paymentsByPeriod = new Map(detail.payments.map((payment) => [String(payment.period_label), payment]));
@@ -73,7 +74,9 @@ export default async function ViewInvestmentPage({ params }) {
   const totalPaid = detail.payments.reduce((sum, payment) => sum + (payment.paid ? Number(payment.amount || 0) : 0), 0);
   const withdrawals = detail.withdrawals || [];
   const withdrawnTotal = withdrawals.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  const stillInvested = Math.max(0, totalPaid - withdrawnTotal);
+  const prizeLeft = chitSpentPrizeHeld(investment);
+  const stillInvested = prizeLeft ?? Math.max(0, (recurring ? totalPaid : Number(investment.amount || 0)) - withdrawnTotal);
+  const monthlyInterest = (stillInvested * Number(investment.rate_pct)) / 100 / 12;
   const scheduleTotal = schedule.reduce((sum, slot) => sum + Number(slot.amount || 0), 0);
   const progress = tenureProgress(investment);
   const closed = isClosedLifecycleStatus(investment.lifecycle_status);
@@ -131,13 +134,15 @@ export default async function ViewInvestmentPage({ params }) {
               </p>
               {recurring ? (
                 <p className="text-sm text-ink-soft mt-1">
-                  Still invested {inr(stillInvested)} / {inr(scheduleTotal || investment.amount)}
+                  {prizeLeft != null ? 'Prize still in savings' : 'Still invested'} {inr(stillInvested)} / {inr(prizeLeft != null ? investment.maturity_value : (scheduleTotal || investment.amount))}
                   {schedule.length > 0 && ` · ${paidCount}/${schedule.length} paid`}
                   {withdrawnTotal > 0 && ` · withdrawn ${inr(withdrawnTotal)}`}
                 </p>
+              ) : withdrawnTotal > 0 ? (
+                <p className="text-sm text-ink-soft mt-1">Still invested {inr(stillInvested)} · withdrawn {inr(withdrawnTotal)}</p>
               ) : null}
               <p className="text-sm text-ink-soft mt-1">
-                {chitType ? 'Prize' : 'Matures to'} {inr(investment.maturity_value || investment.amount)}
+                {chitType ? 'Prize' : 'Matures to'} {inr(chitType ? investment.maturity_value : maturityAfterWithdrawals(investment))}
                 {investment.maturity_date ? ` · ${fmtDate(investment.maturity_date)}` : ''}
               </p>
             </>
@@ -248,11 +253,11 @@ export default async function ViewInvestmentPage({ params }) {
           </section>
         )}
 
-        {recurring && withdrawals.length > 0 && (
+        {!transactionType && !liquidity && withdrawals.length > 0 && (
           <section className="mb-5">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs tracking-wider text-ink-mute uppercase">Partial withdrawals</p>
-              <span className="text-xs text-ink-soft">{inr(stillInvested)} still invested</span>
+              <p className="text-xs tracking-wider text-ink-mute uppercase">Withdrawals</p>
+              <span className="text-xs text-ink-soft">{inr(stillInvested)} {prizeLeft != null ? 'still in savings' : 'still invested'}</span>
             </div>
             <div className="bg-paper-card border border-edge rounded-2xl overflow-hidden">
               {withdrawals.map((row, idx) => (

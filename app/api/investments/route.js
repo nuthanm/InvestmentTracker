@@ -137,19 +137,19 @@ export async function GET() {
     } catch (err) {
       if (!missingPaymentRecordsTable(err)) throw err;
     }
+  }
 
-    try {
-      const withdrawals = await sql`
-        SELECT id, investment_id, amount, withdrawn_on, notes
-        FROM partial_withdrawals
-        WHERE user_id = ${me.id} AND investment_id = ANY(${recurringIds})
-        ORDER BY withdrawn_on ASC, created_at ASC
-      `;
-      withSummaries = attachPartialWithdrawals(withSummaries, withdrawals);
-    } catch (err) {
-      const msg = String(err?.message || '').toLowerCase();
-      if (!(msg.includes('partial_withdrawals') && msg.includes('does not exist'))) throw err;
-    }
+  try {
+    const withdrawals = await sql`
+      SELECT id, investment_id, amount, withdrawn_on, notes
+      FROM partial_withdrawals
+      WHERE user_id = ${me.id}
+      ORDER BY withdrawn_on ASC, created_at ASC
+    `;
+    withSummaries = attachPartialWithdrawals(withSummaries, withdrawals);
+  } catch (err) {
+    const msg = String(err?.message || '').toLowerCase();
+    if (!(msg.includes('partial_withdrawals') && msg.includes('does not exist'))) throw err;
   }
 
   return NextResponse.json({ investments: await attachInvestmentTags(withSummaries) });

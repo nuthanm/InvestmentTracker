@@ -24,6 +24,11 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 - Hidden plans are left out on the server, so the link's lists, counts, goals and Cash / Gold / Silver / Overall totals never include them. You still see everything when signed in.
 - A goal also leaves the link when all its plans are hidden. The app adds the new columns on first use (`db/migrations/2026-12-29-hide-from-share.sql`).
 
+### Take money out while a plan stays active
+
+- Any plan held as cash (chit, RD, FD, PPF and similar) can record part or all of its money as withdrawn from its own page. The plan stays active and Home, goals and the view link count only what is left.
+- For a chit already taken, withdrawals come out of the prize, not the instalments paid so far. Later instalments do not add to savings again.
+
 ### Gold and silver goals per person
 
 - "Edit goal" on the Home gold or silver tile sets an overall target and a separate one for each person, with a tile each. A person's progress counts plans by account holder; the overall figure still counts every plan.

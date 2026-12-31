@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeMaturity, computeRecurringMaturity, inrShort } from '@/lib/format';
-import { isMarketInvestment, isChitInvestment, netRecurringInvestedAsOf, chitSpentPrizeHeld } from '@/lib/investments';
+import { isMarketInvestment, isChitInvestment, netRecurringInvestedAsOf, chitSpentPrizeHeld, lumpSumLeftAsOf, maturityAfterWithdrawals } from '@/lib/investments';
 import { chitPaymentsThroughMonth } from '@/lib/chit';
 
 // ─── Data helpers ─────────────────────────────────────────────────────────────
@@ -18,7 +18,7 @@ function valueAtDate(inv, D) {
   if (spentHeld != null) return spentHeld;
 
   const maturity = inv.maturity_date ? new Date(inv.maturity_date) : null;
-  if (maturity && D >= maturity) return Number(inv.maturity_value || 0);
+  if (maturity && D >= maturity) return maturityAfterWithdrawals(inv, D);
 
   if (isChitInvestment(inv.type_code) && inv.chit_details) {
     const tenureMonths = Number(inv.tenure_months || 0);
@@ -54,7 +54,7 @@ function valueAtDate(inv, D) {
   if (frequency === 'monthly' || frequency === 'yearly') {
     return computeRecurringMaturity({ amountPerPeriod: amount, ratePct, months: monthsElapsed, paymentFrequency: frequency });
   }
-  return computeMaturity({ amount, ratePct, months: monthsElapsed, compounding: inv.compounding || 'quarterly' });
+  return computeMaturity({ amount: lumpSumLeftAsOf(inv, D), ratePct, months: monthsElapsed, compounding: inv.compounding || 'quarterly' });
 }
 
 /** Amount invested in a single non-market investment at date D. */
@@ -96,7 +96,7 @@ function investedAtDate(inv, D) {
     due.setFullYear(due.getFullYear() + yd);
     return amount * Math.max(0, Math.min(yd + (due <= D ? 1 : 0), years));
   }
-  return amount; // lump_sum
+  return lumpSumLeftAsOf(inv, D); // lump_sum
 }
 
 const RANGES = [

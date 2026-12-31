@@ -18,7 +18,13 @@ import {
   isMarketInvestment,
   isMetalInvestment,
   isChitInvestment,
+  chitPrizeReachedOn,
+  chitPrizeWithdrawnAsOf,
+  chitSpentPrizeHeld,
+  maturityAfterWithdrawals,
+  supportsWithdrawals,
   tenureProgress,
+  withdrawalLimit,
 } from '@/lib/investments';
 import { buildRecurringPaymentSchedule } from '@/lib/investments';
 import { compareAllPickMonths, summarizeChitPick } from '@/lib/chit';
@@ -323,6 +329,7 @@ export default function DetailClient({
   const freq = i.payment_frequency || 'lump_sum';
   const isMetalScheme = metalType && (freq === 'monthly' || freq === 'yearly') && Number(i.tenure_months) > 0 && Number(i.amount) > 0;
   const isRecurring = (isMetalScheme || !isTransactionType) && (freq === 'monthly' || freq === 'yearly');
+  const canWithdraw = supportsWithdrawals(i);
 
   const realReturns = useMemo(() => {
     if (forLiquidity || isTransactionType || chitType) return null;
@@ -410,7 +417,10 @@ export default function DetailClient({
       })
       .catch((err) => setPaymentsError(err.message || 'Could not load payment history.'))
       .finally(() => setPaymentsLoaded(true));
+  }, [i.id, isRecurring]);
 
+  useEffect(() => {
+    if (!canWithdraw) return;
     fetch(`/api/investments/${i.id}/withdrawals`)
       .then(async (r) => {
         const d = await r.json();
@@ -423,7 +433,7 @@ export default function DetailClient({
         if (d.warning) setWithdrawalError(d.warning);
       })
       .catch((err) => setWithdrawalError(err.message || 'Could not load withdrawals.'));
-  }, [i.id, isRecurring]);
+  }, [i.id, canWithdraw]);
 
   // The date picked here, else the saved paid date, else the due date (today if that is still to come).
   const paidDateFor = (slot) => {
@@ -778,7 +788,6 @@ export default function DetailClient({
 
   useEffect(() => { loadAudit(); }, [loadAudit]);
 
-  const monthlyInt = (Number(i.amount) * Number(i.rate_pct)) / 100 / 12;
   const monthlyPct = (Number(i.rate_pct) / 12).toFixed(3);
 
   const chitSummary = chitType && i.chit_details
@@ -812,7 +821,13 @@ export default function DetailClient({
     return sum + Number(paymentRecords[s.period_label]?.amount ?? s.amount ?? 0);
   }, 0);
   const withdrawnTotal = withdrawals.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  const stillInvested = Math.max(0, totalPaid - withdrawnTotal);
+  const planNow = { ...i, partial_withdrawals: withdrawals };
+  // Set once some or all of a chit's prize has been used; what is left of it is the saving.
+  const prizeLeft = chitSpentPrizeHeld(planNow);
+  const stillInvested = prizeLeft ?? Math.max(0, (isRecurring ? totalPaid : Number(i.amount || 0)) - withdrawnTotal);
+  const chitTaken = chitPrizeReachedOn(i);
+  const withdrawable = withdrawalLimit(planNow, { paidTotal: totalPaid, withdrawnOn: withdrawalDate });
+  const monthlyInt = ((isRecurring ? Number(i.amount) : stillInvested) * Number(i.rate_pct)) / 100 / 12;
   const scheduleTotal = schedule.reduce((sum, s) => sum + Number(s.amount || 0), 0) || totalInvested;
   const expectedPaid = (() => {
     const today = new Date();
@@ -840,7 +855,9 @@ export default function DetailClient({
     is_closed: false,
   };
 
-  const investedOverride = isRecurring && paymentsLoaded ? stillInvested : undefined;
+  const investedOverride = isRecurring
+    ? (paymentsLoaded ? Math.max(0, totalPaid - (withdrawnTotal - chitPrizeWithdrawnAsOf(planNow))) : undefined)
+    : (withdrawnTotal > 0 ? stillInvested : undefined);
 
   const closurePreview = useMemo(() => {
     if (lifecycleStatus === LIFECYCLE_STATUSES.ACTIVE) return null;
@@ -1100,13 +1117,13 @@ export default function DetailClient({
               {paymentsLoaded ? (
                 <>
                   <p className="text-sm text-ink-soft mt-1">
-                    Still invested: <span className="font-medium text-ink">{inr(stillInvested)}</span>
-                    <span className="text-ink-mute"> / {inr(scheduleTotal)}</span>
+                    {prizeLeft != null ? 'Prize still in savings' : 'Still invested'}: <span className="font-medium text-ink">{inr(stillInvested)}</span>
+                    <span className="text-ink-mute"> / {inr(prizeLeft != null ? chitSummary?.prize : scheduleTotal)}</span>
                   </p>
                   {withdrawnTotal > 0 && (
                     <p className="text-sm text-ink-soft mt-0.5">
                       Paid <span className="font-medium text-ink">{inr(totalPaid)}</span>
-                      <span className="text-ink-mute"> − withdrawn {inr(withdrawnTotal)}</span>
+                      <span className="text-ink-mute"> {prizeLeft != null ? '·' : '−'} withdrawn {inr(withdrawnTotal)}</span>
                     </p>
                   )}
                   <p className="text-sm text-ink-soft mt-0.5">
@@ -1122,14 +1139,20 @@ export default function DetailClient({
               )}
               <p className="text-sm text-ink-soft mt-1">
                 {chitType ? 'Prize' : 'Matures to'}{' '}
-                <span className="text-mint-600 font-medium">{inr(i.maturity_value || totalInvested)}</span>
+                <span className="text-mint-600 font-medium">{inr(chitType || !i.maturity_value ? (i.maturity_value || totalInvested) : maturityAfterWithdrawals(planNow))}</span>
                 {i.maturity_date && <> · ends {fmtDate(i.maturity_date)}</>}
               </p>
             </>
           ) : (
             <>
               <p className="text-2xl md:text-3xl font-medium tracking-tight mt-1">{inr(i.amount)}</p>
-              <p className="text-sm text-ink-soft mt-2">Matures to <span className="text-mint-600 font-medium">{inr(i.maturity_value || i.amount)}</span>{i.maturity_date && <> on {fmtDate(i.maturity_date)}</>}</p>
+              {withdrawnTotal > 0 && (
+                <p className="text-sm text-ink-soft mt-1">
+                  Still invested: <span className="font-medium text-ink">{inr(stillInvested)}</span>
+                  <span className="text-ink-mute"> · withdrawn {inr(withdrawnTotal)}</span>
+                </p>
+              )}
+              <p className="text-sm text-ink-soft mt-2">Matures to <span className="text-mint-600 font-medium">{inr(maturityAfterWithdrawals(planNow))}</span>{i.maturity_date && <> on {fmtDate(i.maturity_date)}</>}</p>
             </>
           )}
           <TagList tags={i.tags} hrefFor={(name) => `/investments?tag=${encodeURIComponent(name)}`} className="mt-3" />
@@ -1142,14 +1165,14 @@ export default function DetailClient({
           {!forLiquidity && !isTransactionType && isRecurring && (
             <>
               <Row
-                label="Still invested"
+                label={prizeLeft != null ? 'Prize still in savings' : 'Still invested'}
                 value={paymentsLoaded
-                  ? <><span>{inr(stillInvested)}</span><span className="text-ink-soft font-normal"> / {inr(scheduleTotal)}</span></>
+                  ? <><span>{inr(stillInvested)}</span><span className="text-ink-soft font-normal"> / {inr(prizeLeft != null ? chitSummary?.prize : scheduleTotal)}</span></>
                   : inr(totalInvested)
                 }
               />
               {paymentsLoaded && withdrawnTotal > 0 && (
-                <Row label="Partial withdrawals" value={<span className="text-danger">− {inr(withdrawnTotal)}</span>} />
+                <Row label="Withdrawn" value={<span className="text-danger">− {inr(withdrawnTotal)}</span>} />
               )}
             </>
           )}
@@ -2022,17 +2045,21 @@ export default function DetailClient({
           </section>
         )}
 
-        {isRecurring && !isMetalScheme && (
+        {canWithdraw && (
           <section className="mb-5">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs tracking-wider text-ink-mute uppercase">Partial withdrawals</p>
-              {paymentsLoaded && (
+              <p className="text-xs tracking-wider text-ink-mute uppercase">{chitTaken ? 'Money taken from this chit' : 'Withdrawals'}</p>
+              {(paymentsLoaded || !isRecurring) && (
                 <span className="text-xs text-ink-soft">
-                  {paidCount}/{schedule.length} paid · {inr(stillInvested)} still invested
+                  {isRecurring && `${paidCount}/${schedule.length} paid · `}{inr(stillInvested)} {prizeLeft != null ? 'still in savings' : 'still invested'}
                 </span>
               )}
             </div>
-            <p className="text-xs text-ink-soft mb-2">The same plan stays open. Checked months stay checked, and only the amount still invested goes down.</p>
+            <p className="text-xs text-ink-soft mb-2">
+              {chitTaken && chitSummary
+                ? `You took this chit in month ${chitSummary.pick_month}. Record what you used from the ${inr(chitSummary.prize)} prize and it stops counting in your cash savings. The chit stays active, so keep marking the instalments you still pay.`
+                : 'You can take out part or all of the money. The plan stays active, and only the amount still invested goes down in your cash savings.'}
+            </p>
             {withdrawalError && <p role="alert" aria-live="polite" className="text-xs text-danger mb-2">{withdrawalError}</p>}
             {withdrawals.length > 0 && (
               <div className="bg-paper-card border border-edge rounded-2xl overflow-hidden mb-3">
@@ -2069,13 +2096,18 @@ export default function DetailClient({
                   </div>
                 </div>
                 <div className="flex items-center justify-between mt-3 gap-3">
-                  <p className="text-xs text-ink-mute">Available from checked payments: {inr(stillInvested)}</p>
-                  <button type="submit" disabled={savingWithdrawal || stillInvested <= 0} className="btn-primary py-2 px-3 rounded-lg text-sm font-medium">{savingWithdrawal ? 'Saving…' : 'Record withdrawal'}</button>
+                  <p className="text-xs text-ink-mute">
+                    {{ prize: 'Left from the prize', paid: 'Available from checked payments', amount: 'Available to withdraw' }[withdrawable.source]}: {inr(withdrawable.left)}
+                    {withdrawable.left > 0 && (
+                      <button type="button" onClick={() => setWithdrawalAmount(String(withdrawable.left))} className="link-more text-xs ml-2">Use full amount</button>
+                    )}
+                  </p>
+                  <button type="submit" disabled={savingWithdrawal || withdrawable.left <= 0} className="btn-primary py-2 px-3 rounded-lg text-sm font-medium">{savingWithdrawal ? 'Saving…' : 'Record withdrawal'}</button>
                 </div>
               </form>
             )}
             {withdrawals.length === 0 && !withdrawalsWritable && !withdrawalError && (
-              <p className="text-sm text-ink-soft">No partial withdrawals recorded.</p>
+              <p className="text-sm text-ink-soft">No withdrawals recorded.</p>
             )}
           </section>
         )}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { attachPartialWithdrawals, chitPrizeWithdrawnAsOf, partialWithdrawnAsOf } from '@/lib/investments';
 
 function missingPaymentRecordsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -76,7 +77,7 @@ export async function POST(req, { params }) {
 
   // Verify ownership
   const inv = await sql`
-    SELECT id FROM investments WHERE id = ${params.id} AND user_id = ${me.id} LIMIT 1
+    SELECT * FROM investments WHERE id = ${params.id} AND user_id = ${me.id} LIMIT 1
   `;
   if (inv.length === 0) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
 
@@ -97,12 +98,14 @@ export async function POST(req, { params }) {
             WHERE investment_id = ${params.id} AND user_id = ${me.id}
           `,
           sql`
-            SELECT COALESCE(SUM(amount), 0) AS total
+            SELECT id, investment_id, amount, withdrawn_on, notes
             FROM partial_withdrawals
             WHERE investment_id = ${params.id} AND user_id = ${me.id}
           `,
         ]);
-        const withdrawn = Number(withdrawnRows[0]?.total || 0);
+        // Money taken from a chit's prize does not rely on which instalments are checked.
+        const [plan] = attachPartialWithdrawals(inv, withdrawnRows);
+        const withdrawn = partialWithdrawnAsOf(plan) - chitPrizeWithdrawnAsOf(plan);
         if (withdrawn > 0) {
           const paidAfter = paidRows.reduce((sum, row) => {
             const staysPaid = String(row.period_label) === String(period_label) ? false : !!row.paid;

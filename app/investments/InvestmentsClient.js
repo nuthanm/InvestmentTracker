@@ -14,6 +14,7 @@ import {
   isMetalInvestment,
   isChitInvestment,
   isRecurringFrequency,
+  partialWithdrawnAsOf,
   tenureProgress,
 } from '@/lib/investments';
 import {
@@ -335,6 +336,9 @@ function InvestmentRow({ investment, idx, href, onDragStart }) {
           {isClosedPlan && Number(investment.closure_amount) > 0 ? 'received' : 'saved so far'}
           {progress && !liquidity ? ` · ${progress.label}` : ''}
         </p>
+        {!isClosedPlan && partialWithdrawnAsOf(investment) > 0 && (
+          <p className="text-2xs text-ink-soft mt-0.5">{inr(partialWithdrawnAsOf(investment))} withdrawn</p>
+        )}
         {metalType && <p className="text-2xs text-honey-600 mt-0.5">{formatUnits(investment.total_units)} g</p>}
         {marketType && <p className="text-2xs text-sky-600 mt-0.5">{formatUnits(investment.total_units)} units</p>}
         {(chitType || isRecurringFrequency(investment.payment_frequency)) && !isClosedPlan && (
@@ -417,6 +421,9 @@ function InvestmentTile({ investment, href, onDragStart }) {
         <p className="text-xs text-mint-700">{saved.label}{closed ? ` · ${getLifecycleLabel(resolveLifecycleStatus(investment))}` : ''}</p>
         {(isChitInvestment(investment.type_code) || isRecurringFrequency(investment.payment_frequency)) && !closed && (
           <p className="text-2xs text-ink-mute mt-1">{inr(investment.amount)}{isChitInvestment(investment.type_code) ? ' chit value' : frequencySuffix(investment.payment_frequency)}</p>
+        )}
+        {!closed && partialWithdrawnAsOf(investment) > 0 && (
+          <p className="text-2xs text-ink-soft mt-1">{inr(partialWithdrawnAsOf(investment))} withdrawn</p>
         )}
         {metalType && <p className="text-2xs text-honey-600 mt-1">{formatUnits(investment.total_units)} g held</p>}
         {marketType && <p className="text-2xs text-sky-600 mt-1">{formatUnits(investment.total_units)} units</p>}
