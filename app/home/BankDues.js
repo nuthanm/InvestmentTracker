@@ -18,7 +18,7 @@ function BankCard({ bank, until }) {
         </p>
       )}
       {inParts && <p className="text-xs text-ember-600 font-medium mt-0.5">All {inr(bank.total)} on or before {fmtDate(bank.lastDate)}</p>}
-      {bank.afterUntil && <p className="text-xs text-ink-soft mt-0.5">Due after {fmtDate(until)}, so not in the total above</p>}
+      {bank.later > 0 && <p className="text-xs text-ink-soft mt-0.5">{bank.later < bank.total ? `${inr(bank.later)} of this is due` : 'Due'} after {fmtDate(until)}, so not in the total above</p>}
       <ul className="mt-2 pt-1.5 border-t border-edge">
         {bank.rows.map((row) => (
           <li key={row.key}>
