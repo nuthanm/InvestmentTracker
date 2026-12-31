@@ -22,6 +22,12 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 - Home adds up unpaid contributions for the coming month by bank, with the date each is needed by. A plan with nothing due this month shows its next payment. It also lists the next 5 payments and maturities.
 - "Paid from" on a monthly or yearly plan names the bank you pay from. Leave it empty when it is the plan's own bank. It is never sent to the view link. The app adds the column on first use (`db/migrations/2026-12-31-add-paid-from.sql`).
 
+### Pay for a purchase from a savings balance
+
+- One-time plans and gold, silver, fund and share purchases have an optional "Use money from" choice. The savings balance goes down by the full amount paid, including charges and GST, so the money is not counted twice. A purchase larger than the balance is refused.
+- Editing the purchase corrects the balance, and deleting it puts the money back. Deleting a plan that is already closed or matured puts nothing back. A savings balance can reach ₹0, and its page lists where the money went.
+- Monthly and yearly instalments and gold scheme purchases do not lower a balance. The app adds the table on first use (`db/migrations/2026-12-31-add-cash-uses.sql`).
+
 ### A deduction day that differs from the opening date
 
 - Monthly plans have an optional "Deducted on" day. The first payment stays on the opening date and later ones fall on that day of each following month (or the month's last day). Maturity does not change. The app adds the column on first use (`db/migrations/2026-12-31-add-debit-day.sql`).

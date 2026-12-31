@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Shell from '@/components/Shell';
 import { TypeThumbnail, investmentThumbKind } from '@/components/GrowthVisual';
+import CashSourceField from '@/components/CashSourceField';
 import TagList from '@/components/TagList';
 import { inr, inrPaise, fmtDate, labelFor, frequencyLabel, toDateInput } from '@/lib/format';
 import MetalInvoiceDetails from '@/components/MetalInvoiceDetails';
@@ -42,6 +43,7 @@ import {
 import {
   LIFECYCLE_STATUS_OPTIONS,
   LIFECYCLE_STATUSES,
+  isActiveInvestment,
   computePrematureClosurePreview,
   getLifecycleLabel,
   isClosedLifecycleStatus,
@@ -167,6 +169,9 @@ export default function DetailClient({
   marketSummary = null,
   marketWarning = '',
   goals = [],
+  cashAccounts = [],
+  cashUses = [],
+  cashSpent = [],
 }) {
   const router = useRouter();
   const [viewing, setViewing] = useState(null);
@@ -275,6 +280,7 @@ export default function DetailClient({
   const [savingTransaction, setSavingTransaction] = useState(false);
   const [txForm, setTxForm] = useState({ ...EMPTY_TX_FORM, trade_date: toDateInput(new Date()) });
   const [editingTxId, setEditingTxId] = useState(null);
+  const [cashFrom, setCashFrom] = useState('');
   const [confirmDeleteTxId, setConfirmDeleteTxId] = useState(null);
   const [deletingTxId, setDeletingTxId] = useState(null);
   const [historyError, setHistoryError] = useState('');
@@ -536,6 +542,12 @@ export default function DetailClient({
     }
   };
 
+  const cashUseOf = (txId) => cashUses.find((use) => use.transaction_id === txId) || null;
+  const planCashUse = cashUses.find((use) => !use.transaction_id);
+  const cashReturned = isActiveInvestment(i)
+    ? cashUses.reduce((sum, use) => sum + Number(use.amount), 0)
+    : 0;
+
   const submitTransaction = async (e) => {
     e.preventDefault();
     setTransactionError('');
@@ -654,6 +666,7 @@ export default function DetailClient({
       }
 
       const payload = {
+        ...(showCashFrom ? { cash_from: cashFrom || null } : {}),
         transaction_type: type,
         trade_date: txForm.trade_date,
         units: ['dividend'].includes(type) ? 0 : units,
@@ -681,6 +694,7 @@ export default function DetailClient({
       setSummary(data.summary);
       resetTxForm();
       loadAudit();
+      router.refresh();
     } catch (err) {
       setTransactionError(err.message || 'Could not save transaction.');
     } finally {
@@ -690,6 +704,7 @@ export default function DetailClient({
 
   function resetTxForm() {
     setEditingTxId(null);
+    setCashFrom('');
     setTxForm({ ...EMPTY_TX_FORM, trade_date: toDateInput(new Date()) });
     setAutoCalcCharges(true);
     if (metalType) {
@@ -721,6 +736,7 @@ export default function DetailClient({
     setTransactionError('');
     setConfirmDeleteTxId(null);
     setEditingTxId(tx.id);
+    setCashFrom(cashUseOf(tx.id)?.savings_id || '');
     setTxForm({
       transaction_type: type,
       trade_date: toDateInput(tx.trade_date),
@@ -767,6 +783,7 @@ export default function DetailClient({
       setConfirmDeleteTxId(null);
       if (editingTxId === txId) resetTxForm();
       loadAudit();
+      router.refresh();
     } catch (err) {
       setHistoryError(err.message || 'Could not delete transaction.');
     } finally {
@@ -919,6 +936,8 @@ export default function DetailClient({
   };
 
   const selectedType = txForm.transaction_type;
+  // A scheme purchase is mostly paid by its earlier instalments, so it never lowers a balance.
+  const showCashFrom = selectedType === 'buy' && !isMetalScheme && !(metalType && purchaseMode === 'scheme');
   const showUnitsAndPrice = !['dividend', 'bonus', 'split'].includes(selectedType);
   const showCashAmount = selectedType === 'dividend';
   const showUnitOnly = ['bonus', 'split'].includes(selectedType);
@@ -1255,6 +1274,7 @@ export default function DetailClient({
           <Row label="Nominee" value={i.nominee} />
           {isRecurring && !forLiquidity && freq === 'monthly' && i.debit_day && <Row label="Deducted on" value={`Day ${i.debit_day} of each month`} />}
           {isRecurring && !forLiquidity && i.paid_from && <Row label="Paid from" value={i.paid_from} />}
+          {planCashUse && <Row label="Paid from" value={<Link href={`/investments/${planCashUse.savings_id}`} className="link-more">{planCashUse.savings_name}<Icon name="chevronRight" size={14} /></Link>} />}
           <Row label="Account holder" value={i.account_holder || 'Self'} />
           <div className="flex justify-between py-2.5 border-b border-dashed border-edge text-sm gap-3 items-start">
             <span className="text-ink-soft flex-shrink-0">Purpose</span>
@@ -1821,6 +1841,20 @@ export default function DetailClient({
                   <label className="block text-xs text-ink-soft mb-1.5">Notes <span className="text-2xs text-ink-mute">optional</span></label>
                   <textarea rows="3" value={txForm.notes} onChange={(e) => setTxForm((prev) => ({ ...prev, notes: e.target.value }))} className="field-input" />
                 </div>
+                {showCashFrom && (
+                  <div className="md:col-span-2">
+                    <CashSourceField
+                      accounts={cashAccounts}
+                      value={cashFrom}
+                      onChange={setCashFrom}
+                      amount={metalBuyType && metalPricing
+                        ? metalBuyLedgerAmounts(metalPricing).amountPaid
+                        : Number(txForm.units || 0) * Number(txForm.price_per_unit || 0) + Number(txForm.charges || 0) + Number(txForm.taxes || 0)}
+                      date={txForm.trade_date}
+                      current={editingTxId ? cashUseOf(editingTxId) : null}
+                    />
+                  </div>
+                )}
                 {metalBuyType && (
                   <div className="md:col-span-2 rounded-xl border border-edge bg-paper-tint px-3 py-3 text-sm">
                     <MetalInvoiceDetails
@@ -1886,11 +1920,12 @@ export default function DetailClient({
                         <TxDetail label="Added on" value={fmtDateTime(tx.created_at)} />
                         <TxDetail label="Last edited" value={tx.updated_at ? fmtDateTime(tx.updated_at) : '—'} />
                       </dl>
+                      {cashUseOf(tx.id) && <p className="text-xs text-ink-soft mt-2">Paid from <Link href={`/investments/${cashUseOf(tx.id).savings_id}`} className="text-sky-700 hover:underline">{cashUseOf(tx.id).savings_name}</Link></p>}
                       {tx.notes && <p className="text-xs text-ink-soft mt-2 whitespace-pre-line">{tx.notes}</p>}
                       <div className="mt-2 flex items-center justify-end gap-3 text-xs">
                         {isConfirmingDelete ? (
                           <>
-                            <span className="text-ink-soft">Delete this transaction?</span>
+                            <span className="text-ink-soft">Delete this transaction?{cashUseOf(tx.id) && ` ${inrPaise(cashUseOf(tx.id).amount)} goes back to ${cashUseOf(tx.id).savings_name}.`}</span>
                             <button type="button" onClick={() => setConfirmDeleteTxId(null)} disabled={deletingTxId === tx.id} className="text-ink-soft hover:underline">Keep</button>
                             <button type="button" onClick={() => deleteTransaction(tx.id)} disabled={deletingTxId === tx.id} className="text-danger font-medium hover:underline">{deletingTxId === tx.id ? 'Deleting…' : 'Yes, delete'}</button>
                           </>
@@ -2116,6 +2151,26 @@ export default function DetailClient({
           </section>
         )}
 
+        {cashSpent.length > 0 && (
+          <section className="mb-5">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs tracking-wider text-ink-mute uppercase">Where this money went</p>
+              <span className="text-xs text-ink-soft">{inrPaise(cashSpent.reduce((sum, row) => sum + Number(row.amount), 0))} used</span>
+            </div>
+            <div className="bg-paper-card border border-edge rounded-2xl overflow-hidden">
+              {cashSpent.map((row, idx) => (
+                <Link key={row.id} href={`/investments/${row.investment_id}`} className={`flex items-center gap-3 px-3.5 py-2.5 hover:bg-paper-tint ${idx > 0 ? 'border-t border-edge' : ''}`}>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{row.plan_name}</p>
+                    <p className="text-xs text-ink-soft mt-0.5">{labelFor(row)} · {fmtDate(row.used_on)}</p>
+                  </div>
+                  <p className="text-sm font-medium text-danger">− {inrPaise(row.amount)}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         {documents.length > 0 && (
           <section className="mb-5">
             <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Documents</p>
@@ -2146,7 +2201,7 @@ export default function DetailClient({
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={() => { if (!deleting) setConfirmDelete(false); }}>
           <div className="bg-paper-card border border-edge rounded-2xl p-6 max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-medium text-ink mb-2">Delete this investment</h3>
-            <p className="text-sm text-ink-soft mb-6">This cannot be undone. The plan, its payments, and its purchases will be removed.</p>
+            <p className="text-sm text-ink-soft mb-6">This cannot be undone. The plan, its payments, and its purchases will be removed.{cashReturned > 0 && ` ${inrPaise(cashReturned)} goes back to the savings it was paid from.`}</p>
             {deleteError && <p className="text-xs text-danger mb-3">{deleteError}</p>}
             <div className="flex gap-3 justify-end">
               <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className="px-4 py-2 text-sm rounded-lg border border-edge hover:bg-paper-tint disabled:opacity-50">Cancel</button>

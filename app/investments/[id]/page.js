@@ -3,6 +3,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import DetailClient from './DetailClient';
 import { isMarketInvestment, isMetalInvestment, summarizeMarketTransactions } from '@/lib/investments';
+import { isCashAccount } from '@/lib/cash-accounts';
+import { loadCashAccounts, loadCashSpentFrom, loadCashUsedBy } from '@/lib/cash-use';
 import { attachInvestmentTags } from '@/lib/tag-store';
 
 function missingTransactionsTable(err) {
@@ -51,5 +53,11 @@ export default async function InvestmentDetailPage({ params }) {
 
   const goals = await sql`SELECT id, name FROM goals WHERE user_id = ${user.id} ORDER BY created_at DESC`;
 
-  return <DetailClient user={user} investment={investment} documents={documents} marketTransactions={marketTransactions} marketSummary={marketSummary} marketWarning={marketWarning} goals={goals} />;
+  const [cashAccounts, cashUses, cashSpent] = await Promise.all([
+    loadCashAccounts(user.id),
+    loadCashUsedBy(user.id, params.id),
+    isCashAccount(investment) ? loadCashSpentFrom(user.id, params.id) : [],
+  ]);
+
+  return <DetailClient user={user} investment={investment} documents={documents} marketTransactions={marketTransactions} marketSummary={marketSummary} marketWarning={marketWarning} goals={goals} cashAccounts={cashAccounts} cashUses={cashUses} cashSpent={cashSpent} />;
 }

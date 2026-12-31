@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { ensureCashUsesTable, forgetCashUseQuery } from '@/lib/cash-use';
 import { isMarketInvestment, isMetalInvestment, missingLiquidityColumn } from '@/lib/investments';
 
 export async function PATCH(req, { params }) {
@@ -49,6 +50,11 @@ export async function PATCH(req, { params }) {
         `;
     if (rows.length === 0) {
       return NextResponse.json({ error: 'Investment not found.' }, { status: 404 });
+    }
+
+    if (forLiquidity && !keepHolding) {
+      await ensureCashUsesTable();
+      await forgetCashUseQuery({ userId: me.id, investmentId: params.id });
     }
 
     return NextResponse.json({ investment: rows[0] });

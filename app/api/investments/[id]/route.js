@@ -10,6 +10,16 @@ import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
 import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
 import { ensureShareColumns } from '@/lib/share-store';
+import {
+  cashUseError,
+  changeCashQueries,
+  ensureCashUsesTable,
+  forgetCashUseQuery,
+  readCashFrom,
+  refundAllCashQuery,
+  refundCashQuery,
+} from '@/lib/cash-use';
+import { isActiveInvestment } from '@/lib/investment-lifecycle';
 import { ensureDebitDayColumn, readDebitDay, saveDebitDay } from '@/lib/debit-day';
 import { ensurePaidFromColumn, readPaidFrom, savePaidFrom } from '@/lib/paid-from';
 import { readHideFromShare } from '@/lib/share-visibility';
@@ -160,12 +170,15 @@ export async function PATCH(req, { params }) {
     }
     let paidFrom;
     let debitDay;
+    let cashFrom;
     try {
+      cashFrom = readCashFrom(body);
       paidFrom = readPaidFrom(body);
       debitDay = readDebitDay(body);
     } catch (err) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
+    await ensureCashUsesTable();
     if (paidFrom !== undefined) await ensurePaidFromColumn();
     if (debitDay !== undefined) await ensureDebitDayColumn();
     // Payment dates are written before the day itself is saved, so they need the new value.
@@ -191,8 +204,8 @@ export async function PATCH(req, { params }) {
     }
 
     if (forLiquidity) {
-      if (Number(body.amount) <= 0) {
-        return NextResponse.json({ error: 'Balance must be greater than zero.' }, { status: 400 });
+      if (!(Number(body.amount) >= 0)) {
+        return NextResponse.json({ error: 'Balance cannot be below zero.' }, { status: 400 });
       }
       const balance = Number(body.amount);
       const rows = await sql`
@@ -221,8 +234,14 @@ export async function PATCH(req, { params }) {
         RETURNING *
       `;
       if (rows.length === 0) return NextResponse.json({ error: 'Investment not found.' }, { status: 404 });
+      await forgetCashUseQuery({ userId: me.id, investmentId: params.id });
       await syncDocuments(sql, params.id, body.documents);
       return investmentResponse(rows[0]);
+    }
+
+    // These plans record their purchases as transactions or instalments, so the plan itself no longer uses cash.
+    if (transactionBasedInvestment || chitInvestment) {
+      await refundCashQuery({ userId: me.id, investmentId: params.id });
     }
 
     if (transactionBasedInvestment) {
@@ -413,7 +432,14 @@ export async function PATCH(req, { params }) {
     }
     const maturityDate = addMonths(startDate, tenureMonths);
 
-    const rows = await sql`
+    const cashQueries = await changeCashQueries({
+      userId: me.id,
+      investmentId: params.id,
+      cashFrom: paymentFrequency === 'lump_sum' ? cashFrom : null,
+      amount: Number(body.amount),
+      usedOn: startDate.toISOString().slice(0, 10),
+    });
+    const [rows] = await sql.transaction([sql`
       UPDATE investments
       SET
         goal_id = ${body.goal_id},
@@ -437,7 +463,7 @@ export async function PATCH(req, { params }) {
         hide_from_share = ${hideFromShare}
       WHERE id = ${params.id} AND user_id = ${me.id}
       RETURNING *
-    `;
+    `, ...cashQueries]);
     if (rows.length === 0) return NextResponse.json({ error: 'Investment not found.' }, { status: 404 });
     const updated = (await saveTaxSettings(sql, { investmentId: params.id, userId: me.id, body })) || rows[0];
 
@@ -445,6 +471,8 @@ export async function PATCH(req, { params }) {
 
     return investmentResponse(updated);
   } catch (err) {
+    const cashError = cashUseError(err);
+    if (cashError) return NextResponse.json({ error: cashError }, { status: 400 });
     console.error('update investment error', err);
     if (err?.status === 400 && err?.message) {
       return NextResponse.json({ error: err.message }, { status: 400 });
@@ -478,9 +506,17 @@ export async function DELETE(req, { params }) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   try {
-    await sql`DELETE FROM investments WHERE id = ${params.id} AND user_id = ${me.id}`;
+    await ensureCashUsesTable();
+    const [investment] = await sql`SELECT * FROM investments WHERE id = ${params.id} AND user_id = ${me.id}`;
+    const remove = sql`DELETE FROM investments WHERE id = ${params.id} AND user_id = ${me.id}`;
+    // A closed plan already paid its money out, so deleting its record puts nothing back.
+    const refund = investment && isActiveInvestment(investment)
+      ? [refundAllCashQuery({ userId: me.id, investmentId: params.id })]
+      : [];
+    await sql.transaction([...refund, remove]);
     return NextResponse.json({ ok: true });
   } catch (err) {
+    console.error('delete investment error', err);
     return NextResponse.json({ error: 'Could not delete.' }, { status: 500 });
   }
 }

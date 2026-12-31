@@ -40,6 +40,21 @@ export async function GET(req) {
       if (!(msg.includes('partial_withdrawals') && msg.includes('does not exist'))) throw err;
     }
 
+    let cashUses = [];
+    try {
+      cashUses = await sql`
+        SELECT c.used_on, s.plan_name AS paid_from, p.plan_name AS used_for, c.amount
+        FROM cash_uses c
+        JOIN investments s ON s.id = c.savings_id
+        JOIN investments p ON p.id = c.investment_id
+        WHERE s.user_id = ${me.id}
+        ORDER BY c.used_on ASC
+      `;
+    } catch (err) {
+      const msg = String(err?.message || '').toLowerCase();
+      if (!(msg.includes('cash_uses') && msg.includes('does not exist'))) throw err;
+    }
+
     try {
       const tagRows = await sql`
         SELECT it.investment_id, t.name
@@ -93,6 +108,12 @@ export async function GET(req) {
       const withdrawalHeaders = Object.keys(withdrawals[0]);
       csvSections.push('PARTIAL WITHDRAWALS');
       csvSections.push(arrayToCSV(withdrawalHeaders, withdrawals));
+      csvSections.push('');
+    }
+
+    if (cashUses.length > 0) {
+      csvSections.push('MONEY USED FROM SAVINGS');
+      csvSections.push(arrayToCSV(Object.keys(cashUses[0]), cashUses));
       csvSections.push('');
     }
 

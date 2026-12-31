@@ -1,6 +1,8 @@
+import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { ensureCashUsesTable, readCashFrom, spendCashQuery } from '@/lib/cash-use';
 import {
   computeTransactionNetAmount,
   findHoldingShortfall,
@@ -37,9 +39,16 @@ export async function POST(req, { params }) {
   if (investment.error) return investment.error;
 
   try {
-    const parsed = parseTransactionInput(await req.json(), investment);
+    const body = await req.json();
+    const parsed = parseTransactionInput(body, investment);
     if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 400 });
     const v = parsed.values;
+    let cashFrom;
+    try {
+      cashFrom = readCashFrom(body);
+    } catch (err) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
 
     const existingTransactions = await listTransactions(params.id, me.id);
     const candidate = { ...v, id: 'new', created_at: new Date().toISOString() };
@@ -48,14 +57,15 @@ export async function POST(req, { params }) {
     }
 
     const { ip, userAgent } = requestMeta(req);
-    const [record] = await sql`
+    const transactionId = randomUUID();
+    const queries = [sql`
       WITH inserted AS (
         INSERT INTO investment_transactions (
-          investment_id, user_id, transaction_type, trade_date, units, price_per_unit,
+          id, investment_id, user_id, transaction_type, trade_date, units, price_per_unit,
           total_amount, charges, taxes, notes
         )
         VALUES (
-          ${params.id}, ${me.id}, ${v.transaction_type}, ${v.trade_date}, ${v.units}, ${v.price_per_unit},
+          ${transactionId}, ${params.id}, ${me.id}, ${v.transaction_type}, ${v.trade_date}, ${v.units}, ${v.price_per_unit},
           ${v.total_amount}, ${v.charges}, ${v.taxes}, ${v.notes}
         )
         RETURNING *
@@ -65,7 +75,19 @@ export async function POST(req, { params }) {
       )
       SELECT id, investment_id, transaction_type, trade_date, units, price_per_unit, total_amount, charges, taxes, notes, created_at, updated_at
       FROM inserted
-    `;
+    `];
+    if (cashFrom && v.transaction_type === 'buy') {
+      await ensureCashUsesTable();
+      queries.push(spendCashQuery({
+        userId: me.id,
+        savingsId: cashFrom,
+        investmentId: params.id,
+        transactionId,
+        amount: computeTransactionNetAmount(v),
+        usedOn: v.trade_date,
+      }));
+    }
+    const [[record]] = await sql.transaction(queries);
 
     const nextSummary = summarizeMarketTransactions([...existingTransactions, record]);
     return NextResponse.json({ record: { ...record, net_amount: computeTransactionNetAmount(record) }, summary: nextSummary });

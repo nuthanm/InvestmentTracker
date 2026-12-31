@@ -18,6 +18,7 @@ import MetalWastageDiscountFields from '@/components/MetalWastageDiscountFields'
 import { isLiquiditySaving, isMarketInvestment, isMetalInvestment, isMetalScheme, monthlyDueDate } from '@/lib/investments';
 import { listBanks } from '@/lib/bank-dues';
 import { investmentTags } from '@/lib/tags';
+import CashSourceField from '@/components/CashSourceField';
 import TagField from '@/components/TagField';
 import { ShareToggle } from '@/components/ShareVisibility';
 import { PERSON_SUGGESTIONS, uniquePeople } from '@/lib/metal-goals';
@@ -154,6 +155,8 @@ export default function NewInvestmentClient({
   mode = 'create',
   initialInvestment = null,
   initialDocuments = [],
+  cashAccounts = [],
+  cashUse = null,
 }) {
   const router = useRouter();
   const isEditing = mode === 'edit';
@@ -180,6 +183,7 @@ export default function NewInvestmentClient({
   const [nominee, setNominee] = useState(initialInvestment?.nominee || '');
   const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || 'Self');
   const [paidFrom, setPaidFrom] = useState(initialInvestment?.paid_from || '');
+  const [cashFrom, setCashFrom] = useState(cashUse?.savings_id || '');
   const [debitDay, setDebitDay] = useState(initialInvestment?.debit_day ? String(initialInvestment.debit_day) : '');
   const [knownBanks, setKnownBanks] = useState([]);
   useEffect(() => {
@@ -530,7 +534,7 @@ export default function NewInvestmentClient({
     if (!planName.trim()) { setError(forLiquidity ? 'Account name is required.' : 'Plan name is required.'); return; }
     if (!goalId) { setError('Link this investment to a goal. Create one first if you have none.'); return; }
     if (!nominee.trim()) { setError('Nominee is required.'); return; }
-    if (forLiquidity && (!amount || Number(amount) <= 0)) { setError('Balance must be greater than zero.'); return; }
+    if (forLiquidity && (amount === '' || Number(amount) < 0 || (!isEditing && Number(amount) === 0))) { setError(isEditing ? 'Balance cannot be below zero.' : 'Balance must be greater than zero.'); return; }
 
     let initialTransaction = null;
     if (!forLiquidity && isTransactionType) {
@@ -708,6 +712,8 @@ export default function NewInvestmentClient({
       if (!ratePct || Number(ratePct) <= 0) { setError('Interest rate is required.'); return; }
     }
 
+    if (showCashFrom && cashFrom && isTransactionType && !initialTransaction) { setError('Enter the purchase that uses this money, or choose "Not from my saved balances".'); return; }
+
     setSaving(true);
     try {
       let body;
@@ -817,6 +823,7 @@ export default function NewInvestmentClient({
 
       body.tags = tags;
       body.hide_from_share = hideFromShare;
+      if (showCashFrom) body.cash_from = cashFrom || null;
       if (showPaidFrom) body.paid_from = paidFrom.trim();
       body.debit_day = showDebitDay && debitDay ? Number(debitDay) : null;
 
@@ -839,6 +846,13 @@ export default function NewInvestmentClient({
   const showPaidFrom = !forLiquidity && (isMetalType
     ? acquisitionFlow === 'scheme_monthly' || isMetalScheme(initialInvestment)
     : !isMarketType && (isChitType || effectiveFrequency !== 'lump_sum'));
+  // Only one-time purchases use a saved balance. A scheme purchase is mostly paid by its earlier instalments.
+  const showCashFrom = !forLiquidity && (isTransactionType
+    ? !isEditing && (isMarketType || (acquisitionFlow === 'purchase_now' && purchaseMode !== 'scheme'))
+    : !isChitType && effectiveFrequency === 'lump_sum');
+  const purchaseAmount = !isTransactionType
+    ? Number(amount || 0)
+    : isMetalType && metalPricing ? metalBuyLedgerAmounts(metalPricing).amountPaid : marketPreview?.total || 0;
   const showDebitDay = showPaidFrom && (isMetalType || isChitType || effectiveFrequency === 'monthly');
   const debitDates = showDebitDay && startDateInput
     ? [0, 1, 2].map((n) => fmtDate(monthlyDueDate({ start_date: startDateInput, debit_day: debitDay }, n)))
@@ -1550,6 +1564,9 @@ export default function NewInvestmentClient({
               </datalist>
               <p className="text-xs text-ink-mute mt-1">{isMetalType ? 'Who this is for. Counts toward their gold or silver goal.' : 'Whose account / name this investment is in'}</p>
             </div>
+            {showCashFrom && (
+              <CashSourceField accounts={cashAccounts} value={cashFrom} onChange={setCashFrom} amount={purchaseAmount} date={startDateInput} current={cashUse} />
+            )}
             {showPaidFrom && (
               <div>
                 <label htmlFor="paid-from" className="block text-xs text-ink-soft mb-1.5">Paid from <span className="text-2xs text-ink-mute">optional</span></label>

@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
@@ -21,6 +22,7 @@ import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
 import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
 import { ensureShareColumns } from '@/lib/share-store';
+import { cashUseError, ensureCashUsesTable, readCashFrom, spendCashQuery } from '@/lib/cash-use';
 import { ensureDebitDayColumn, readDebitDay, saveDebitDay } from '@/lib/debit-day';
 import { ensurePaidFromColumn, readPaidFrom, savePaidFrom } from '@/lib/paid-from';
 import { readHideFromShare } from '@/lib/share-visibility';
@@ -210,12 +212,15 @@ export async function POST(req) {
     }
     let paidFrom;
     let debitDay;
+    let cashFrom;
     try {
+      cashFrom = readCashFrom(body);
       paidFrom = readPaidFrom(body);
       debitDay = readDebitDay(body);
     } catch (err) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
+    if (cashFrom) await ensureCashUsesTable();
     if (paidFrom !== undefined) await ensurePaidFromColumn();
     if (debitDay !== undefined) await ensureDebitDayColumn();
     // Payment dates are written before the day itself is saved, so they need the new value.
@@ -384,15 +389,17 @@ export async function POST(req) {
       }
 
       const startingAmount = initialTransaction ? computeTransactionNetAmount(initialTransaction) : 0;
-      const rows = await sql`
+      const investmentId = randomUUID();
+      const transactionId = randomUUID();
+      const queries = [sql`
         INSERT INTO investments (
-          user_id, goal_id, type_code, custom_type, bank, plan_name,
+          id, user_id, goal_id, type_code, custom_type, bank, plan_name,
           amount, rate_pct, tenure_months, tenure_days, compounding,
           payment_frequency, start_date, maturity_date, maturity_value, nominee, auto_renew, account_holder,
           for_liquidity, hide_from_share
         )
         VALUES (
-          ${me.id}, ${body.goal_id}, ${body.type_code}, ${body.custom_type || null},
+          ${investmentId}, ${me.id}, ${body.goal_id}, ${body.type_code}, ${body.custom_type || null},
           ${body.bank.trim()}, ${body.plan_name.trim()},
           ${startingAmount}, 0, 0, 0, 'quarterly',
           'lump_sum', ${startDate.toISOString().slice(0, 10)}, NULL, NULL,
@@ -400,31 +407,44 @@ export async function POST(req) {
           ${forLiquidity}, ${hideFromShare}
         )
         RETURNING *
-      `;
-      const investment = rows[0];
+      `];
 
       if (initialTransaction) {
-        try {
-          await sql`
-            INSERT INTO investment_transactions (
-              investment_id, user_id, transaction_type, trade_date, units, price_per_unit,
-              total_amount, charges, taxes, notes
-            )
-            VALUES (
-              ${investment.id}, ${me.id}, ${initialTransaction.transaction_type}, ${initialTransaction.trade_date}, ${initialTransaction.units},
-              ${initialTransaction.price_per_unit}, ${computeTransactionGross(initialTransaction)}, ${initialTransaction.charges},
-              ${initialTransaction.taxes}, ${initialTransaction.notes}
-            )
-          `;
-        } catch (err) {
-          if (missingTransactionsTable(err)) {
-            return NextResponse.json(
-              { error: 'Market transactions are not available yet. Run db/migrations/2026-06-22-add-market-investment-transactions.sql in Neon SQL Editor.' },
-              { status: 409 }
-            );
-          }
-          throw err;
+        queries.push(sql`
+          INSERT INTO investment_transactions (
+            id, investment_id, user_id, transaction_type, trade_date, units, price_per_unit,
+            total_amount, charges, taxes, notes
+          )
+          VALUES (
+            ${transactionId}, ${investmentId}, ${me.id}, ${initialTransaction.transaction_type}, ${initialTransaction.trade_date}, ${initialTransaction.units},
+            ${initialTransaction.price_per_unit}, ${computeTransactionGross(initialTransaction)}, ${initialTransaction.charges},
+            ${initialTransaction.taxes}, ${initialTransaction.notes}
+          )
+        `);
+        if (cashFrom) {
+          queries.push(spendCashQuery({
+            userId: me.id,
+            savingsId: cashFrom,
+            investmentId,
+            transactionId,
+            amount: startingAmount,
+            usedOn: initialTransaction.trade_date,
+          }));
         }
+      }
+
+      let investment;
+      try {
+        const [rows] = await sql.transaction(queries);
+        investment = rows[0];
+      } catch (err) {
+        if (missingTransactionsTable(err)) {
+          return NextResponse.json(
+            { error: 'Market transactions are not available yet. Run db/migrations/2026-06-22-add-market-investment-transactions.sql in Neon SQL Editor.' },
+            { status: 409 }
+          );
+        }
+        throw err;
       }
 
       if (Array.isArray(body.documents)) {
@@ -538,15 +558,16 @@ export async function POST(req) {
     }
     const maturityDate = addMonths(startDate, tenureMonths);
 
-    const rows = await sql`
+    const investmentId = randomUUID();
+    const queries = [sql`
       INSERT INTO investments (
-        user_id, goal_id, type_code, custom_type, bank, plan_name,
+        id, user_id, goal_id, type_code, custom_type, bank, plan_name,
         amount, rate_pct, tenure_months, tenure_days, compounding,
         payment_frequency, start_date, maturity_date, maturity_value, nominee, auto_renew, account_holder,
         for_liquidity, hide_from_share
       )
       VALUES (
-        ${me.id}, ${body.goal_id}, ${body.type_code}, ${body.custom_type || null},
+        ${investmentId}, ${me.id}, ${body.goal_id}, ${body.type_code}, ${body.custom_type || null},
         ${body.bank.trim()}, ${body.plan_name.trim()},
         ${body.amount}, ${body.rate_pct}, ${body.tenure_months}, ${body.tenure_days || 0}, ${body.compounding || 'quarterly'},
         ${paymentFrequency},
@@ -555,7 +576,17 @@ export async function POST(req) {
         ${forLiquidity}, ${hideFromShare}
       )
       RETURNING *
-    `;
+    `];
+    if (cashFrom && paymentFrequency === 'lump_sum') {
+      queries.push(spendCashQuery({
+        userId: me.id,
+        savingsId: cashFrom,
+        investmentId,
+        amount: Number(body.amount),
+        usedOn: startDate.toISOString().slice(0, 10),
+      }));
+    }
+    const [rows] = await sql.transaction(queries);
     let investment = rows[0];
     investment = (await saveTaxSettings(sql, { investmentId: investment.id, userId: me.id, body })) || investment;
 
@@ -571,6 +602,8 @@ export async function POST(req) {
 
     return investmentResponse(investment);
   } catch (err) {
+    const cashError = cashUseError(err);
+    if (cashError) return NextResponse.json({ error: cashError }, { status: 400 });
     console.error('create investment error', err);
     if (err?.status === 400 && err?.message) {
       return NextResponse.json({ error: err.message }, { status: 400 });

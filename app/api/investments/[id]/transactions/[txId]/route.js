@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { changeCashQueries, ensureCashUsesTable, readCashFrom, refundCashQuery } from '@/lib/cash-use';
 import {
   computeTransactionNetAmount,
   findHoldingShortfall,
@@ -22,9 +23,16 @@ export async function PATCH(req, { params }) {
   if (investment.error) return investment.error;
 
   try {
-    const parsed = parseTransactionInput(await req.json(), investment);
+    const body = await req.json();
+    const parsed = parseTransactionInput(body, investment);
     if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 400 });
     const v = parsed.values;
+    let cashFrom;
+    try {
+      cashFrom = readCashFrom(body);
+    } catch (err) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
 
     const existingTransactions = await listTransactions(params.id, me.id);
     const current = existingTransactions.find((tx) => tx.id === params.txId);
@@ -36,7 +44,16 @@ export async function PATCH(req, { params }) {
     }
 
     const { ip, userAgent } = requestMeta(req);
-    const [record] = await sql`
+    await ensureCashUsesTable();
+    const cashQueries = await changeCashQueries({
+      userId: me.id,
+      investmentId: params.id,
+      transactionId: params.txId,
+      cashFrom: v.transaction_type === 'buy' ? cashFrom : null,
+      amount: computeTransactionNetAmount(v),
+      usedOn: v.trade_date,
+    });
+    const [[record]] = await sql.transaction([sql`
       WITH before AS (
         SELECT * FROM investment_transactions
         WHERE id = ${params.txId} AND investment_id = ${params.id} AND user_id = ${me.id}
@@ -61,7 +78,7 @@ export async function PATCH(req, { params }) {
       )
       SELECT id, investment_id, transaction_type, trade_date, units, price_per_unit, total_amount, charges, taxes, notes, created_at, updated_at
       FROM updated
-    `;
+    `, ...cashQueries]);
     if (!record) return NextResponse.json({ error: 'Transaction not found.' }, { status: 404 });
 
     const nextSummary = summarizeMarketTransactions(existingTransactions.map((tx) => (tx.id === record.id ? record : tx)));
@@ -90,7 +107,12 @@ export async function DELETE(req, { params }) {
     }
 
     const { ip, userAgent } = requestMeta(req);
-    const deleted = await sql`
+    await ensureCashUsesTable();
+    const [, deleted] = await sql.transaction([refundCashQuery({
+      userId: me.id,
+      investmentId: params.id,
+      transactionId: params.txId,
+    }), sql`
       WITH deleted AS (
         DELETE FROM investment_transactions
         WHERE id = ${params.txId} AND investment_id = ${params.id} AND user_id = ${me.id}
@@ -100,7 +122,7 @@ export async function DELETE(req, { params }) {
         SELECT investment_id, user_id, id, 'delete', to_jsonb(deleted), ${ip}::text, ${userAgent}::text FROM deleted
       )
       SELECT id FROM deleted
-    `;
+    `]);
     if (deleted.length === 0) return NextResponse.json({ error: 'Transaction not found.' }, { status: 404 });
 
     return NextResponse.json({ ok: true, summary: summarizeMarketTransactions(remaining) });
