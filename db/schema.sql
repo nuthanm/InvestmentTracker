@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS goals (
   goal_year INT,                          -- null = common/ongoing; otherwise calendar year
   recurring_yearly BOOLEAN NOT NULL DEFAULT FALSE, -- year goals that repeat each year
   hide_from_share BOOLEAN NOT NULL DEFAULT FALSE, -- kept off the private view link
+  missed_reason TEXT,                     -- why the goal was not reached, shown under Past years
   sort_order INT,
   created_at TIMESTAMPTZ DEFAULT now()
 );

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Shell from '@/components/Shell';
 import TagField from '@/components/TagField';
 import TagList from '@/components/TagList';
@@ -13,6 +13,7 @@ import { goalOutcomeStatus, goalScopeYear, isCommonGoal, isLiquidityGoal, isRecu
 import { investmentTags } from '@/lib/tags';
 import Icon from '@/components/Icon';
 import PageHeader from '@/components/PageHeader';
+import GoalReason from '@/components/GoalReason';
 import KpiTile from '@/components/KpiTile';
 import { HiddenFromLinkBadge, ShareToggle } from '@/components/ShareVisibility';
 import { isHiddenFromShare, goalHiddenByPlans } from '@/lib/share-visibility';
@@ -77,7 +78,7 @@ function ScopeFields({ scope, year, recurringYearly, onScopeChange, onYearChange
   );
 }
 
-function YearStatsChart({ title, rows }) {
+function YearStatsChart({ title, rows, renderGoal }) {
   if (!rows.length) return null;
   const maxTotal = Math.max(...rows.map((row) => row.total), 1);
 
@@ -91,7 +92,7 @@ function YearStatsChart({ title, rows }) {
           <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-danger" /> Not yet</span>
         </div>
       </div>
-      <div className="space-y-3">
+      <div className="space-y-6">
         {rows.map((row) => {
           const completedPct = (row.completed / maxTotal) * 100;
           const pendingPct = (row.pending / maxTotal) * 100;
@@ -102,7 +103,8 @@ function YearStatsChart({ title, rows }) {
             row.not_yet > 0 ? `${row.not_yet} not yet` : null,
           ].filter(Boolean);
           return (
-            <div key={row.year} className="flex items-center gap-3 sm:gap-4">
+            <div key={row.year}>
+            <div className="flex items-center gap-3 sm:gap-4">
               <p className="w-12 flex-shrink-0 text-sm font-medium tabular-nums">{row.year}</p>
               <div className="min-w-0 flex-1">
                 <div className="h-2.5 rounded-full bg-paper-tint overflow-hidden flex">
@@ -121,6 +123,10 @@ function YearStatsChart({ title, rows }) {
                 )}
               </div>
               <GoalCount count={row.total} />
+            </div>
+            <ul className="mt-3 space-y-4">
+              {row.goals.map((goal, idx) => <li key={goal.id}>{renderGoal(goal, idx)}</li>)}
+            </ul>
             </div>
           );
         })}
@@ -213,6 +219,15 @@ const getSavingsPace = (targetAmount, targetDate, currentAmount = 0) => {
   };
 };
 
+/** Closed plans no longer count toward a goal, except gold and silver that is still held. */
+function countsTowardGoal(investment) {
+  return isActiveInvestment(investment) || isMetalInvestment(investment.type_code);
+}
+
+function planName(investment) {
+  return `${investment.bank || 'Unknown'} · ${investment.plan_name || 'Untitled plan'}`;
+}
+
 function GoalCard({
   goal: g,
   idx,
@@ -234,6 +249,13 @@ function GoalCard({
   onCancelDelete,
   layout = 'tiles',
   onDragStart,
+  otherGoals,
+  draggingPlanId,
+  savingPlanIds,
+  isDropTarget,
+  onPlanDragStart,
+  onPlanDragEnd,
+  onMovePlan,
 }) {
   const cur = Number(g.current_amount || 0);
   const liquidity = isLiquidityGoal(g);
@@ -254,7 +276,7 @@ function GoalCard({
     <div
       ref={hostRef}
       onClick={isEditing ? undefined : onToggleExpand}
-      className={`growth-stage goal-water-card bg-paper-card border border-edge transition overflow-hidden ${compact ? 'rounded-xl mb-2' : `rounded-2xl p-4 ${layout === 'tiles' ? 'mb-0 h-full' : 'mb-3'}`} ${reached && !compact ? 'bg-mint-50/50 border-mint-600/40' : ''} ${isEditing ? 'border-mint-600' : 'cursor-pointer hover:border-mint-600'}`}
+      className={`growth-stage goal-water-card bg-paper-card border border-edge transition overflow-hidden ${compact ? 'rounded-xl mb-2' : `rounded-2xl p-4 ${layout === 'tiles' ? 'mb-0 h-full' : 'mb-3'}`} ${reached && !compact ? 'bg-mint-50/50 border-mint-600/40' : ''} ${isEditing ? 'border-mint-600' : 'cursor-pointer hover:border-mint-600'} ${isDropTarget ? '!border-mint-600 ring-2 ring-mint-600' : ''}`}
     >
       {!isEditing ? <GoalWaterFill pct={pct} /> : null}
       {isEditing ? (
@@ -437,7 +459,7 @@ function GoalCard({
                   </p>
                 </div>
               )}
-              {!liquidity && g.target_date && (
+              {!liquidity && !reached && g.target_date && goalOutcomeStatus(g) !== 'not_yet' && (
                 <div className="rounded-lg border border-mint-200 bg-mint-50 px-2.5 py-2">
                   <p className="text-2xs uppercase tracking-wider text-mint-700 mb-1">Need to save</p>
                   <div className="flex flex-wrap gap-2 text-xs text-mint-800">
@@ -446,12 +468,16 @@ function GoalCard({
                   </div>
                 </div>
               )}
+              {investments.length > 0 && otherGoals.length > 0 && (
+                <p className="text-xs text-ink-mute">Drag a plan onto another goal, or use Move.</p>
+              )}
               {investments.length === 0 ? (
                 <p className="text-xs text-ink-soft">No investments linked to this goal yet.</p>
               ) : (
                 investments.map((investment) => {
                   const active = isActiveInvestment(investment);
-                  const countedTowardGoal = active || isMetalInvestment(investment.type_code);
+                  const countedTowardGoal = countsTowardGoal(investment);
+                  const saving = savingPlanIds.includes(investment.id);
                   const status = resolveLifecycleStatus(investment);
                   const statusLabel = status === LIFECYCLE_STATUSES.MATURED ? 'Matured'
                     : status === LIFECYCLE_STATUSES.PREMATURE_WITHDRAWAL ? 'Withdrawn'
@@ -459,11 +485,17 @@ function GoalCard({
                   const progress = tenureProgress(investment);
                   const thumbKind = investmentThumbKind(investment.type_code, investment.custom_type, investment.plan_name);
                   return (
-                    <Link
+                    <div
                       key={investment.id}
-                      href={`/investments/${investment.id}`}
                       onClick={(e) => e.stopPropagation()}
-                      className={`block rounded-lg border px-2.5 py-2 transition ${active ? 'border-edge hover:border-mint-600' : 'border-edge bg-paper-tint opacity-70 hover:opacity-100'}`}
+                      className={`flex items-center rounded-lg border transition ${active ? 'border-edge hover:border-mint-600' : 'border-edge bg-paper-tint opacity-70 hover:opacity-100'} ${draggingPlanId === investment.id ? '!opacity-50' : ''}`}
+                    >
+                    <Link
+                      href={`/investments/${investment.id}`}
+                      draggable={otherGoals.length > 0 && !saving}
+                      onDragStart={(e) => onPlanDragStart(e, investment)}
+                      onDragEnd={onPlanDragEnd}
+                      className={`block min-w-0 flex-1 px-2.5 py-2 ${otherGoals.length > 0 ? 'md:cursor-grab md:active:cursor-grabbing' : ''}`}
                     >
                       <div className="flex items-start gap-2">
                         {thumbKind ? (
@@ -480,7 +512,7 @@ function GoalCard({
                         ) : null}
                         <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-medium truncate flex-1">{investment.bank || 'Unknown'} · {investment.plan_name || 'Untitled plan'}</p>
+                        <p className="text-xs font-medium truncate flex-1">{planName(investment)}</p>
                         {!active && (
                           <span className="flex-shrink-0 text-2xs font-medium px-1.5 py-0.5 rounded bg-ink-mute/10 text-ink-mute border border-ink-mute/20">
                             {statusLabel}
@@ -495,6 +527,19 @@ function GoalCard({
                         </div>
                       </div>
                     </Link>
+                    {otherGoals.length > 0 && (
+                      <select
+                        value=""
+                        disabled={saving}
+                        onChange={(e) => onMovePlan(investment, e.target.value)}
+                        aria-label={`Move ${planName(investment)} to another goal`}
+                        className="mr-2 w-20 flex-shrink-0 rounded-full border border-edge bg-paper-card px-2 py-1 text-xs text-ink"
+                      >
+                        <option value="" disabled>Move</option>
+                        {otherGoals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}
+                      </select>
+                    )}
+                    </div>
                   );
                 })
               )}
@@ -543,6 +588,11 @@ export default function GoalsClient({ user }) {
   const [layout, setLayout] = useState('list');
   const [draggingId, setDraggingId] = useState(null);
   const [draggingSection, setDraggingSection] = useState(null);
+  const [draggingPlan, setDraggingPlan] = useState(null);
+  const [dropGoalId, setDropGoalId] = useState(null);
+  const [savingPlanIds, setSavingPlanIds] = useState([]);
+  const [moveNotice, setMoveNotice] = useState(null);
+  const moveCount = useRef(0);
   const [orderError, setOrderError] = useState('');
 
   const { commonGoals, currentYearGoals, pastYearStats, futureGoalGroups } = useMemo(() => {
@@ -551,13 +601,14 @@ export default function GoalsClient({ user }) {
     const pastByYear = new Map();
     const futureGoalsByYear = new Map();
 
-    const bump = (map, year, status) => {
+    const bump = (map, year, goal) => {
       if (!map.has(year)) {
-        map.set(year, { year, completed: 0, pending: 0, not_yet: 0, total: 0 });
+        map.set(year, { year, completed: 0, pending: 0, not_yet: 0, total: 0, goals: [] });
       }
       const bucket = map.get(year);
-      bucket[status] += 1;
+      bucket[goalOutcomeStatus(goal)] += 1;
       bucket.total += 1;
+      bucket.goals.push(goal);
     };
 
     for (const goal of goals) {
@@ -571,7 +622,7 @@ export default function GoalsClient({ user }) {
         continue;
       }
       if (year != null && year < CURRENT_YEAR) {
-        bump(pastByYear, year, goalOutcomeStatus(goal));
+        bump(pastByYear, year, goal);
       } else if (year != null && year > CURRENT_YEAR) {
         if (!futureGoalsByYear.has(year)) futureGoalsByYear.set(year, []);
         futureGoalsByYear.get(year).push(goal);
@@ -784,6 +835,144 @@ export default function GoalsClient({ user }) {
     await persistGoalOrder(next);
   };
 
+  useEffect(() => {
+    if (!moveNotice) return undefined;
+    const timer = setTimeout(() => setMoveNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [moveNotice]);
+
+  /** Moves a plan on screen, taking its amount out of one goal and adding it to the other. */
+  const applyPlanMove = (investment, fromId, toId) => {
+    const amount = countsTowardGoal(investment) ? effectiveInvestedSoFar(investment) : 0;
+    setInvestmentsByGoal((prev) => ({
+      ...prev,
+      [fromId]: (prev[fromId] || []).filter((item) => item.id !== investment.id),
+      [toId]: [...(prev[toId] || []), { ...investment, goal_id: toId }],
+    }));
+    setGoals((prev) => prev.map((goal) => {
+      const sign = goal.id === toId ? 1 : goal.id === fromId ? -1 : 0;
+      if (!sign) return goal;
+      return {
+        ...goal,
+        current_amount: Number(goal.current_amount || 0) + sign * amount,
+        investment_count: Number(goal.investment_count || 0) + sign,
+      };
+    }));
+  };
+
+  const movePlan = async (investment, toId, { undo = false } = {}) => {
+    const fromId = investment.goal_id;
+    const target = goals.find((goal) => goal.id === toId);
+    if (!target || fromId === toId || savingPlanIds.includes(investment.id)) return;
+    moveCount.current += 1;
+    const thisMove = moveCount.current;
+    setMoveNotice(null);
+    setSavingPlanIds((prev) => [...prev, investment.id]);
+    applyPlanMove(investment, fromId, toId);
+    try {
+      const res = await fetch(`/api/investments/${investment.id}/goal`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goal_id: toId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Please try again.');
+      setMoveNotice({
+        text: `${planName(investment)} moved ${undo ? 'back ' : ''}to ${target.name}.`,
+        undo: undo ? null : { investment: { ...investment, goal_id: toId }, toId: fromId },
+      });
+    } catch (err) {
+      applyPlanMove({ ...investment, goal_id: toId }, toId, fromId);
+      setMoveNotice({ error: true, text: `Could not move ${planName(investment)}. ${err.message}` });
+      return;
+    } finally {
+      setSavingPlanIds((prev) => prev.filter((id) => id !== investment.id));
+    }
+    // Settle on the server's totals, unless another plan was moved in the meantime.
+    try {
+      const res = await fetch('/api/goals');
+      const data = await res.json();
+      if (res.ok && moveCount.current === thisMove) setGoals(data.goals || []);
+    } catch {
+      // The totals on screen are already updated.
+    }
+  };
+
+  const onPlanDragStart = (e, investment) => {
+    e.stopPropagation();
+    e.dataTransfer.setData('text/plain', planName(investment));
+    e.dataTransfer.effectAllowed = 'move';
+    setDraggingPlan(investment);
+  };
+
+  const onPlanDragEnd = () => {
+    setDraggingPlan(null);
+    setDropGoalId(null);
+  };
+
+  // While a plan is being dragged these take over from the handlers that reorder goals.
+  const onPlanDragOver = (e, goalId) => {
+    if (!draggingPlan) return;
+    e.stopPropagation();
+    if (draggingPlan.goal_id === goalId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dropGoalId !== goalId) setDropGoalId(goalId);
+  };
+
+  const onPlanDragLeave = (e, goalId) => {
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    setDropGoalId((prev) => (prev === goalId ? null : prev));
+  };
+
+  const onPlanDrop = (e, goalId) => {
+    if (!draggingPlan) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const investment = draggingPlan;
+    onPlanDragEnd();
+    movePlan(investment, goalId);
+  };
+
+  const renderGoalCard = (g, idx, onDragStart = null) => (
+    <div
+      className={layout === 'tiles' ? 'h-full' : ''}
+      onDragOver={(e) => onPlanDragOver(e, g.id)}
+      onDragLeave={(e) => onPlanDragLeave(e, g.id)}
+      onDrop={(e) => onPlanDrop(e, g.id)}
+    >
+    <GoalCard
+      otherGoals={goals.filter((goal) => goal.id !== g.id)}
+      draggingPlanId={draggingPlan?.id || null}
+      savingPlanIds={savingPlanIds}
+      isDropTarget={dropGoalId === g.id}
+      onPlanDragStart={onPlanDragStart}
+      onPlanDragEnd={onPlanDragEnd}
+      onMovePlan={movePlan}
+      goal={g}
+      idx={idx}
+      layout={layout}
+      onDragStart={onDragStart}
+      investments={investmentsByGoal[g.id] || []}
+      isEditing={editId === g.id}
+      isExpanded={expandedGoalId === g.id}
+      editForm={editForm}
+      setEditForm={setEditForm}
+      knownTags={knownTags}
+      editError={editError}
+      editSaving={editSaving}
+      confirmDeleteId={confirmDeleteId}
+      onToggleExpand={() => setExpandedGoalId((prev) => (prev === g.id ? null : g.id))}
+      onOpenEdit={(e) => openEdit(e, g)}
+      onCancelEdit={cancelEdit}
+      onSaveEdit={saveEdit}
+      onDelete={onDelete}
+      onConfirmDelete={(e, id) => { e.stopPropagation(); setConfirmDeleteId(id); }}
+      onCancelDelete={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
+    />
+    </div>
+  );
+
   const renderGoalList = (sectionGoals, section) => {
     if (sectionGoals.length === 0) {
       return (
@@ -811,33 +1000,23 @@ export default function GoalsClient({ user }) {
             onDrop={(e) => onGoalDrop(e, g.id, section, sectionGoals)}
             className={`${draggingId === g.id ? 'opacity-60' : ''}`}
           >
-            <GoalCard
-              goal={g}
-              idx={idx}
-              layout={layout}
-              onDragStart={(e) => onGoalDragStart(e, g.id, section)}
-              investments={investmentsByGoal[g.id] || []}
-              isEditing={editId === g.id}
-              isExpanded={expandedGoalId === g.id}
-              editForm={editForm}
-              setEditForm={setEditForm}
-              knownTags={knownTags}
-              editError={editError}
-              editSaving={editSaving}
-              confirmDeleteId={confirmDeleteId}
-              onToggleExpand={() => setExpandedGoalId((prev) => (prev === g.id ? null : g.id))}
-              onOpenEdit={(e) => openEdit(e, g)}
-              onCancelEdit={cancelEdit}
-              onSaveEdit={saveEdit}
-              onDelete={onDelete}
-              onConfirmDelete={(e, id) => { e.stopPropagation(); setConfirmDeleteId(id); }}
-              onCancelDelete={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
-            />
+            {renderGoalCard(g, idx, (e) => onGoalDragStart(e, g.id, section))}
           </div>
         ))}
       </div>
     );
   };
+
+  const onReasonSaved = (id, reason) => {
+    setGoals((prev) => prev.map((goal) => (goal.id === id ? { ...goal, missed_reason: reason } : goal)));
+  };
+
+  const renderPastGoal = (g, idx) => (
+    <div className="space-y-2">
+      {renderGoalCard(g, idx)}
+      <GoalReason goal={g} completed={goalOutcomeStatus(g) === 'completed'} onSaved={onReasonSaved} />
+    </div>
+  );
 
   const onDelete = async (e, id) => {
     e.stopPropagation();
@@ -900,7 +1079,7 @@ export default function GoalsClient({ user }) {
                 {renderGoalList(currentYearGoals, 'current')}
               </section>
             </div>
-            <YearStatsChart title="Past years" rows={pastYearStats} />
+            <YearStatsChart title="Past years" rows={pastYearStats} renderGoal={renderPastGoal} />
             {futureGoalGroups.length > 0 && (
               <section className="mt-8 pt-6 border-t border-edge space-y-5">
                 <div>
@@ -926,6 +1105,17 @@ export default function GoalsClient({ user }) {
             )}
           </>
         )}
+
+        <div role="status" className="fixed inset-x-4 bottom-24 md:bottom-6 z-40 flex justify-center pointer-events-none">
+          {moveNotice && (
+            <div className={`pointer-events-auto flex items-center gap-3 rounded-xl border bg-paper-card px-4 py-2.5 text-sm shadow-lg ${moveNotice.error ? 'border-danger text-danger' : 'border-edge text-ink'}`}>
+              <span>{moveNotice.text}</span>
+              {moveNotice.undo && (
+                <button type="button" className="link-more flex-shrink-0" onClick={() => movePlan(moveNotice.undo.investment, moveNotice.undo.toId, { undo: true })}>Undo</button>
+              )}
+            </div>
+          )}
+        </div>
 
       </div>
     </Shell>

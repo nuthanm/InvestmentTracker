@@ -50,6 +50,19 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 - Any plan held as cash (chit, RD, FD, PPF and similar) can record part or all of its money as withdrawn from its own page. The plan stays active and Home, goals and the view link count only what is left.
 - For a chit already taken, withdrawals come out of the prize, not the instalments paid so far. Later instalments do not add to savings again.
 
+### Move a plan to another goal
+
+- On Goals, open a goal and drag one of its plans onto another goal. Both totals update at once, and Undo puts it back. The Move menu on each plan does the same on phones and with a keyboard.
+
+### Past goals and why they were missed
+
+- On Goals, **Past years** lists each goal under its year; open one to see its details and linked plans.
+- A goal that was not reached can have a reason, which stays visible under it. The database column is added the first time a reason is saved (or run `db/migrations/2027-01-01-goal-missed-reason.sql`).
+
+### Gold and silver totals by person and tag
+
+- On Investments, choosing Gold or Silver shows the overall amount and weight, then a split by person (account holder) and by tag. Each tag heading also shows its weight. Amounts are what was paid, not today's market price.
+
 ### Gold and silver goals per person
 
 - "Edit goal" on the Home gold or silver tile sets an overall target and a separate one for each person, with a tile each. A person's progress counts plans by account holder; the overall figure still counts every plan.

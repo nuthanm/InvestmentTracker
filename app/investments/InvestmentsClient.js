@@ -26,6 +26,8 @@ import {
   resolveLifecycleStatus,
 } from '@/lib/investment-lifecycle';
 import { groupInvestmentsByTag, hasTag, summarizeTags, tagKey } from '@/lib/tags';
+import { METALS, formatGrams, totalGrams } from '@/lib/metal-goals';
+import MetalBreakdown from '@/components/MetalBreakdown';
 import TagList from '@/components/TagList';
 import Icon from '@/components/Icon';
 import PageHeader from '@/components/PageHeader';
@@ -353,6 +355,14 @@ function InvestmentRow({ investment, idx, href, onDragStart }) {
       </Link>
     </div>
   );
+}
+
+/** Weight of each metal in a list, such as "81.406 g gold". The name can be left out when the page already shows one metal. */
+function metalWeights(items, { named = false } = {}) {
+  return Object.entries(METALS).flatMap(([code, metal]) => {
+    const grams = totalGrams(items.filter((investment) => investment.type_code === code));
+    return grams > 0 ? [named ? `${formatGrams(grams)} ${metal.label.toLowerCase()}` : formatGrams(grams)] : [];
+  });
 }
 
 function savedSplit(items) {
@@ -817,10 +827,14 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
         )}
 
         {!loading && (selectedCategory || tagFilter) && (
-          <div className="mb-4 rounded-2xl border border-edge bg-paper-card px-4 py-3 flex items-end justify-between gap-3">
+          <div className="mb-4 rounded-2xl border border-edge bg-paper-card px-4 py-3">
+           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-xs uppercase tracking-wider text-ink-mute">{filterLabel}</p>
               <p className="text-2xl font-medium">{inr(total)}</p>
+              {metalWeights(filtered).length > 0 && (
+                <p className="text-sm font-medium text-honey-600 tabular-nums">{metalWeights(filtered, { named: true }).join(' · ')}</p>
+              )}
             </div>
             <div className="text-xs text-ink-soft text-right">
               <p>saved so far · {filtered.length} {filtered.length === 1 ? 'plan' : 'plans'}</p>
@@ -828,6 +842,8 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
                 <p className="mt-1">{inr(filteredSplit.invested)} invested · {inr(filteredSplit.liquidity)} liquidity</p>
               )}
             </div>
+           </div>
+           {(filter === 'GOLD' || filter === 'SILVER') && <MetalBreakdown plans={filtered} showTags={!tagFilter} />}
           </div>
         )}
 
@@ -883,6 +899,9 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
                             <span className="font-semibold text-mint-700 tabular-nums">{inr(split.invested + split.liquidity)}</span>
                           </>
                         )}
+                        {metalWeights(section.items, { named: !selectedCategory }).map((weight) => (
+                          <span key={weight} className="font-semibold text-honey-600 tabular-nums"> · {weight}</span>
+                        ))}
                       </p>
                     </div>
                     <Plans
