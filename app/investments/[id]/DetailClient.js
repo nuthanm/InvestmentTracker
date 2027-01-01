@@ -6,6 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Shell from '@/components/Shell';
 import { TypeThumbnail, investmentThumbKind } from '@/components/GrowthVisual';
 import CashSourceField from '@/components/CashSourceField';
+import FlexiDeposits, { PaidFromSavings } from '@/components/FlexiDeposits';
+import { cashChoiceFor, cashFromFor } from '@/lib/cash-accounts';
+import { isFlexiRd } from '@/lib/flexi-rd';
 import TagList from '@/components/TagList';
 import { inr, inrPaise, fmtDate, labelFor, frequencyLabel, toDateInput } from '@/lib/format';
 import MetalInvoiceDetails from '@/components/MetalInvoiceDetails';
@@ -172,6 +175,8 @@ export default function DetailClient({
   cashAccounts = [],
   cashUses = [],
   cashSpent = [],
+  flexiPlans = [],
+  moveFromId = null,
 }) {
   const router = useRouter();
   const [viewing, setViewing] = useState(null);
@@ -280,7 +285,7 @@ export default function DetailClient({
   const [savingTransaction, setSavingTransaction] = useState(false);
   const [txForm, setTxForm] = useState({ ...EMPTY_TX_FORM, trade_date: toDateInput(new Date()) });
   const [editingTxId, setEditingTxId] = useState(null);
-  const [cashFrom, setCashFrom] = useState('');
+  const [cashChoice, setCashChoice] = useState('');
   const [confirmDeleteTxId, setConfirmDeleteTxId] = useState(null);
   const [deletingTxId, setDeletingTxId] = useState(null);
   const [historyError, setHistoryError] = useState('');
@@ -542,8 +547,8 @@ export default function DetailClient({
     }
   };
 
-  const cashUseOf = (txId) => cashUses.find((use) => use.transaction_id === txId) || null;
-  const planCashUse = cashUses.find((use) => !use.transaction_id);
+  const cashUsesOf = (txId) => cashUses.filter((use) => use.transaction_id === txId);
+  const planCashUses = cashUses.filter((use) => !use.transaction_id);
   const cashReturned = isActiveInvestment(i)
     ? cashUses.reduce((sum, use) => sum + Number(use.amount), 0)
     : 0;
@@ -666,7 +671,7 @@ export default function DetailClient({
       }
 
       const payload = {
-        ...(showCashFrom ? { cash_from: cashFrom || null } : {}),
+        ...(showCashFrom ? { cash_from: cashFromFor(cashAccounts, cashChoice, { uses: editingTxId ? cashUsesOf(editingTxId) : [] }) } : {}),
         transaction_type: type,
         trade_date: txForm.trade_date,
         units: ['dividend'].includes(type) ? 0 : units,
@@ -704,7 +709,7 @@ export default function DetailClient({
 
   function resetTxForm() {
     setEditingTxId(null);
-    setCashFrom('');
+    setCashChoice('');
     setTxForm({ ...EMPTY_TX_FORM, trade_date: toDateInput(new Date()) });
     setAutoCalcCharges(true);
     if (metalType) {
@@ -736,7 +741,7 @@ export default function DetailClient({
     setTransactionError('');
     setConfirmDeleteTxId(null);
     setEditingTxId(tx.id);
-    setCashFrom(cashUseOf(tx.id)?.savings_id || '');
+    setCashChoice(cashChoiceFor(cashAccounts, cashUsesOf(tx.id)));
     setTxForm({
       transaction_type: type,
       trade_date: toDateInput(tx.trade_date),
@@ -819,7 +824,8 @@ export default function DetailClient({
   else if (freq === 'monthly' && i.tenure_months) totalInvested = Number(i.amount) * Number(i.tenure_months);
   else if (freq === 'yearly' && i.tenure_months) totalInvested = Number(i.amount) * Math.floor(Number(i.tenure_months) / 12);
 
-  const amountLabel = forLiquidity ? 'Balance' : chitType ? 'Chit value' : freq === 'monthly' ? 'Monthly contribution' : freq === 'yearly' ? 'Yearly contribution' : 'Amount';
+  const flexiRd = isFlexiRd(i);
+  const amountLabel = forLiquidity ? 'Balance' : flexiRd ? 'Total deposited' : chitType ? 'Chit value' : freq === 'monthly' ? 'Monthly contribution' : freq === 'yearly' ? 'Yearly contribution' : 'Amount';
   const freqSuffix = chitType ? '' : freq === 'monthly' ? '/mo' : freq === 'yearly' ? '/yr' : '';
 
   const daysLeft = daysUntilMaturity(i.maturity_date);
@@ -1236,7 +1242,7 @@ export default function DetailClient({
           )}
           {!forLiquidity && !isTransactionType && !chitType && <Row label="Rate" value={`${i.rate_pct}% p.a. (≈ ${monthlyPct}%/mo)`} />}
           {!forLiquidity && !isTransactionType && !isRecurring && <Row label="Monthly interest" value={<span className="text-mint-600">{inr(monthlyInt)}</span>} />}
-          {!forLiquidity && !isTransactionType && <Row label="Payment frequency" value={frequencyLabel(freq)} />}
+          {!forLiquidity && !isTransactionType && <Row label="Payment frequency" value={flexiRd ? 'Any amount, any day' : frequencyLabel(freq)} />}
           {!forLiquidity && !isTransactionType && <Row label="Tenure" value={`${i.tenure_months} months${i.tenure_days ? ` ${i.tenure_days} days` : ''}`} />}
           {marketType && <Row label="Units held" value={formatUnits(currentSummary.total_units)} />}
           {marketType && <Row label="Average buy price" value={inr(currentSummary.average_buy_price || 0)} />}
@@ -1274,7 +1280,16 @@ export default function DetailClient({
           <Row label="Nominee" value={i.nominee} />
           {isRecurring && !forLiquidity && freq === 'monthly' && i.debit_day && <Row label="Deducted on" value={`Day ${i.debit_day} of each month`} />}
           {isRecurring && !forLiquidity && i.paid_from && <Row label="Paid from" value={i.paid_from} />}
-          {planCashUse && <Row label="Paid from" value={<Link href={`/investments/${planCashUse.savings_id}`} className="link-more">{planCashUse.savings_name}<Icon name="chevronRight" size={14} /></Link>} />}
+          {planCashUses.length > 0 && (
+            <Row
+              label="Paid from"
+              value={planCashUses.map((use) => (
+                <Link key={use.id} href={`/investments/${use.savings_id}`} className="link-more flex justify-end">
+                  {use.savings_name}{planCashUses.length > 1 && ` · ${inrPaise(use.amount)}`}<Icon name="chevronRight" size={14} />
+                </Link>
+              ))}
+            />
+          )}
           <Row label="Account holder" value={i.account_holder || 'Self'} />
           <div className="flex justify-between py-2.5 border-b border-dashed border-edge text-sm gap-3 items-start">
             <span className="text-ink-soft flex-shrink-0">Purpose</span>
@@ -1845,13 +1860,13 @@ export default function DetailClient({
                   <div className="md:col-span-2">
                     <CashSourceField
                       accounts={cashAccounts}
-                      value={cashFrom}
-                      onChange={setCashFrom}
+                      value={cashChoice}
+                      onChange={setCashChoice}
                       amount={metalBuyType && metalPricing
                         ? metalBuyLedgerAmounts(metalPricing).amountPaid
                         : Number(txForm.units || 0) * Number(txForm.price_per_unit || 0) + Number(txForm.charges || 0) + Number(txForm.taxes || 0)}
                       date={txForm.trade_date}
-                      current={editingTxId ? cashUseOf(editingTxId) : null}
+                      uses={editingTxId ? cashUsesOf(editingTxId) : []}
                     />
                   </div>
                 )}
@@ -1920,12 +1935,12 @@ export default function DetailClient({
                         <TxDetail label="Added on" value={fmtDateTime(tx.created_at)} />
                         <TxDetail label="Last edited" value={tx.updated_at ? fmtDateTime(tx.updated_at) : '—'} />
                       </dl>
-                      {cashUseOf(tx.id) && <p className="text-xs text-ink-soft mt-2">Paid from <Link href={`/investments/${cashUseOf(tx.id).savings_id}`} className="text-sky-700 hover:underline">{cashUseOf(tx.id).savings_name}</Link></p>}
+                      <PaidFromSavings uses={cashUsesOf(tx.id)} className="mt-2" />
                       {tx.notes && <p className="text-xs text-ink-soft mt-2 whitespace-pre-line">{tx.notes}</p>}
                       <div className="mt-2 flex items-center justify-end gap-3 text-xs">
                         {isConfirmingDelete ? (
                           <>
-                            <span className="text-ink-soft">Delete this transaction?{cashUseOf(tx.id) && ` ${inrPaise(cashUseOf(tx.id).amount)} goes back to ${cashUseOf(tx.id).savings_name}.`}</span>
+                            <span className="text-ink-soft">Delete this transaction?{cashUsesOf(tx.id).length > 0 && ` ${inrPaise(cashUsesOf(tx.id).reduce((sum, use) => sum + Number(use.amount), 0))} goes back to savings.`}</span>
                             <button type="button" onClick={() => setConfirmDeleteTxId(null)} disabled={deletingTxId === tx.id} className="text-ink-soft hover:underline">Keep</button>
                             <button type="button" onClick={() => deleteTransaction(tx.id)} disabled={deletingTxId === tx.id} className="text-danger font-medium hover:underline">{deletingTxId === tx.id ? 'Deleting…' : 'Yes, delete'}</button>
                           </>
@@ -2148,6 +2163,23 @@ export default function DetailClient({
             {withdrawals.length === 0 && !withdrawalsWritable && !withdrawalError && (
               <p className="text-sm text-ink-soft">No withdrawals recorded.</p>
             )}
+          </section>
+        )}
+
+        {flexiRd && !forLiquidity && (
+          <FlexiDeposits investment={i} deposits={i.deposits || []} cashAccounts={cashAccounts} cashUses={cashUses} writable={isActiveInvestment(i)} fromId={moveFromId} />
+        )}
+
+        {forLiquidity && !isTransactionType && Number(i.amount) > 0 && (
+          <section className="mb-5 bg-paper-card border border-edge rounded-2xl p-4">
+            <p className="text-sm font-medium">Is some of this money in a flexi RD?</p>
+            <p className="text-xs text-ink-soft mt-0.5">Move that amount so this balance matches the bank. You choose how much on the next page.</p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {flexiPlans.map((plan) => (
+                <Link key={plan.id} href={`/investments/${plan.id}?from=${i.id}#deposits`} className="btn-ghost py-2 px-3 rounded-lg text-sm">Add to {plan.plan_name} · {plan.bank}</Link>
+              ))}
+              <Link href={`/investments/new?flexi_from=${i.id}`} className={`${flexiPlans.length ? 'btn-ghost' : 'btn-primary'} py-2 px-3 rounded-lg text-sm font-medium`}>Move to a new flexi RD</Link>
+            </div>
           </section>
         )}
 

@@ -39,7 +39,7 @@ export default async function EditInvestmentPage({ params }) {
       initialInvestment={investment}
       initialDocuments={documents}
       cashAccounts={cashAccounts.filter((account) => account.id !== params.id)}
-      cashUse={cashUses.find((use) => !use.transaction_id) || null}
+      cashUses={cashUses.filter((use) => !use.transaction_id)}
     />
   );
 }

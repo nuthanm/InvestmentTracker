@@ -19,6 +19,8 @@ import { isLiquiditySaving, isMarketInvestment, isMetalInvestment, isMetalScheme
 import { listBanks } from '@/lib/bank-dues';
 import { investmentTags } from '@/lib/tags';
 import CashSourceField from '@/components/CashSourceField';
+import { cashChoiceFor, cashFromFor, defaultCashChoice } from '@/lib/cash-accounts';
+import { FLEXI_RD, isFlexiRd } from '@/lib/flexi-rd';
 import TagField from '@/components/TagField';
 import { ShareToggle } from '@/components/ShareVisibility';
 import { PERSON_SUGGESTIONS, uniquePeople } from '@/lib/metal-goals';
@@ -156,10 +158,13 @@ export default function NewInvestmentClient({
   initialInvestment = null,
   initialDocuments = [],
   cashAccounts = [],
-  cashUse = null,
+  cashUses = [],
+  flexiFromId = null,
 }) {
   const router = useRouter();
   const isEditing = mode === 'edit';
+  // Opened from a savings balance that is being moved into a flexi RD.
+  const movingFrom = cashAccounts.find((account) => account.id === flexiFromId) || null;
   const initialCustomTenure = getInitialCustomTenure(initialInvestment);
   const initialChit = getInitialChitState(initialInvestment);
   const [startDateInput, setStartDateInput] = useState(
@@ -167,23 +172,26 @@ export default function NewInvestmentClient({
   );
   const startDate = useMemo(() => new Date(startDateInput), [startDateInput]);
 
-  const [typeCode, setTypeCode] = useState(initialInvestment?.type_code || 'FD');
+  const [typeCode, setTypeCode] = useState(initialInvestment?.type_code || (movingFrom ? 'RD' : 'FD'));
+  const [flexiRd, setFlexiRd] = useState(initialInvestment ? isFlexiRd(initialInvestment) : !!movingFrom);
   const [customType, setCustomType] = useState(initialInvestment?.custom_type || '');
-  const [bank, setBank] = useState(initialInvestment?.bank || '');
-  const [planName, setPlanName] = useState(initialInvestment?.plan_name || '');
+  const [bank, setBank] = useState(initialInvestment?.bank || movingFrom?.bank || '');
+  const [planName, setPlanName] = useState(initialInvestment?.plan_name || (movingFrom ? FLEXI_RD : ''));
   const [tenureMode, setTenureMode] = useState(getInitialTenureMode(initialInvestment, initialInvestment?.type_code || 'FD'));
   const [customY, setCustomY] = useState(initialCustomTenure.years);
   const [customM, setCustomM] = useState(initialCustomTenure.months);
   const [customD, setCustomD] = useState(initialCustomTenure.days);
-  const [amount, setAmount] = useState(initialInvestment ? String(initialInvestment.amount) : '');
+  const [amount, setAmount] = useState(initialInvestment ? String(initialInvestment.amount) : movingFrom ? String(movingFrom.balance) : '');
   const [ratePct, setRatePct] = useState(initialInvestment ? String(initialInvestment.rate_pct) : '');
   const [compounding, setCompounding] = useState(initialInvestment?.compounding || 'quarterly');
   const [paymentFrequency, setPaymentFrequency] = useState(initialInvestment?.payment_frequency || PERIODIC_TYPES[initialInvestment?.type_code] || 'lump_sum');
-  const [goalId, setGoalId] = useState(initialInvestment?.goal_id || goals[0]?.id || '');
-  const [nominee, setNominee] = useState(initialInvestment?.nominee || '');
-  const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || 'Self');
+  const [goalId, setGoalId] = useState(initialInvestment?.goal_id || movingFrom?.goal_id || goals[0]?.id || '');
+  const [nominee, setNominee] = useState(initialInvestment?.nominee || movingFrom?.nominee || '');
+  const [accountHolder, setAccountHolder] = useState(initialInvestment?.account_holder || movingFrom?.holder || 'Self');
   const [paidFrom, setPaidFrom] = useState(initialInvestment?.paid_from || '');
-  const [cashFrom, setCashFrom] = useState(cashUse?.savings_id || '');
+  const [cashChoice, setCashChoice] = useState(() => (movingFrom
+    ? defaultCashChoice(cashAccounts, { firstId: flexiFromId })
+    : cashChoiceFor(cashAccounts, cashUses)));
   const [debitDay, setDebitDay] = useState(initialInvestment?.debit_day ? String(initialInvestment.debit_day) : '');
   const [knownBanks, setKnownBanks] = useState([]);
   useEffect(() => {
@@ -313,7 +321,8 @@ export default function NewInvestmentClient({
     else if (tenureMode === 180 || tenureMode === 240 || tenureMode === 300) setTenureMode(12);
   };
 
-  const effectiveFrequency = PERIODIC_TYPES[typeCode] || paymentFrequency;
+  const isFlexiType = typeCode === 'RD' && flexiRd;
+  const effectiveFrequency = isFlexiType ? 'lump_sum' : PERIODIC_TYPES[typeCode] || paymentFrequency;
   const tenurePresets = typeCode === 'PPF' ? PPF_TENURE_PRESETS : TENURE_PRESETS;
 
   const totalMonths = useMemo(() => {
@@ -708,11 +717,11 @@ export default function NewInvestmentClient({
       if (prepared.error) { setError(prepared.error); return; }
     } else if (!forLiquidity) {
       if (!totalMonths || totalMonths <= 0) { setError('Pick a valid tenure.'); return; }
-      if (!amount || Number(amount) <= 0) { setError('Amount must be greater than zero.'); return; }
+      if (!(isFlexiType && isEditing) && (!amount || Number(amount) <= 0)) { setError('Amount must be greater than zero.'); return; }
       if (!ratePct || Number(ratePct) <= 0) { setError('Interest rate is required.'); return; }
     }
 
-    if (showCashFrom && cashFrom && isTransactionType && !initialTransaction) { setError('Enter the purchase that uses this money, or choose "Not from my saved balances".'); return; }
+    if (showCashFrom && cashChoice && isTransactionType && !initialTransaction) { setError('Enter the purchase that uses this money, or choose "Not from saved money".'); return; }
 
     setSaving(true);
     try {
@@ -799,7 +808,7 @@ export default function NewInvestmentClient({
       } else {
         body = {
             type_code: typeCode,
-            custom_type: typeCode === 'OT' ? customType.trim() : null,
+            custom_type: typeCode === 'OT' ? customType.trim() : isFlexiType ? FLEXI_RD : null,
             bank: bank.trim(),
             plan_name: planName.trim(),
             amount: Number(amount),
@@ -823,7 +832,7 @@ export default function NewInvestmentClient({
 
       body.tags = tags;
       body.hide_from_share = hideFromShare;
-      if (showCashFrom) body.cash_from = cashFrom || null;
+      if (showCashFrom) body.cash_from = cashFromFor(cashAccounts, cashChoice, { uses: cashUses, firstId: flexiFromId });
       if (showPaidFrom) body.paid_from = paidFrom.trim();
       body.debit_day = showDebitDay && debitDay ? Number(debitDay) : null;
 
@@ -849,7 +858,7 @@ export default function NewInvestmentClient({
   // Only one-time purchases use a saved balance. A scheme purchase is mostly paid by its earlier instalments.
   const showCashFrom = !forLiquidity && (isTransactionType
     ? !isEditing && (isMarketType || (acquisitionFlow === 'purchase_now' && purchaseMode !== 'scheme'))
-    : !isChitType && effectiveFrequency === 'lump_sum');
+    : !isChitType && effectiveFrequency === 'lump_sum' && !(isFlexiType && isEditing));
   const purchaseAmount = !isTransactionType
     ? Number(amount || 0)
     : isMetalType && metalPricing ? metalBuyLedgerAmounts(metalPricing).amountPaid : marketPreview?.total || 0;
@@ -858,7 +867,7 @@ export default function NewInvestmentClient({
     ? [0, 1, 2].map((n) => fmtDate(monthlyDueDate({ start_date: startDateInput, debit_day: debitDay }, n)))
     : null;
 
-  const amountLabel = effectiveFrequency === 'monthly' ? 'Monthly contribution (₹)' : effectiveFrequency === 'yearly' ? 'Yearly contribution (₹)' : 'Amount (₹)';
+  const amountLabel = isFlexiType ? (isEditing ? 'Total deposited (₹)' : 'First deposit (₹)') : effectiveFrequency === 'monthly' ? 'Monthly contribution (₹)' : effectiveFrequency === 'yearly' ? 'Yearly contribution (₹)' : 'Amount (₹)';
   const amountPlaceholder = effectiveFrequency === 'monthly' ? '5000' : effectiveFrequency === 'yearly' ? '150000' : '300000';
 
   return (
@@ -920,13 +929,22 @@ export default function NewInvestmentClient({
           </section>
           )}
 
+          {!forLiquidity && typeCode === 'RD' && !isEditing && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="RD kind">
+              <button type="button" aria-pressed={!flexiRd} onClick={() => setFlexiRd(false)} className={`chip ${!flexiRd ? 'on' : ''}`}>Same amount every month</button>
+              <button type="button" aria-pressed={flexiRd} onClick={() => setFlexiRd(true)} className={`chip ${flexiRd ? 'on' : ''}`}>Flexi RD, any amount</button>
+            </div>
+          )}
+
           {!forLiquidity && (typeCode === 'RD' || typeCode === 'PPF') && (
             <div className="flex items-start gap-2.5 p-3 bg-paper-tint rounded-xl text-sm">
               <span className="w-7 h-7 rounded-lg bg-paper-card text-ink-soft flex items-center justify-center flex-shrink-0"><Icon name={typeCode === 'RD' ? 'repeat' : 'calendar'} size={15} /></span>
               <div>
-                <p className="font-medium">{typeCode === 'RD' ? 'Monthly contributions' : 'Yearly contributions'}</p>
+                <p className="font-medium">{isFlexiType ? 'Flexi deposits' : typeCode === 'RD' ? 'Monthly contributions' : 'Yearly contributions'}</p>
                 <p className="text-xs text-ink-soft mt-0.5">
-                  {typeCode === 'RD'
+                  {isFlexiType
+                    ? 'Put in any amount on any day. Each deposit earns interest from its own date. Add more from the plan’s page.'
+                    : typeCode === 'RD'
                     ? 'Enter your fixed monthly deposit amount. Maturity is calculated using compound interest on each instalment.'
                     : 'Enter your yearly deposit amount (max ₹1.5 L/yr). Maturity uses the PPF annuity formula.'}
                 </p>
@@ -998,7 +1016,7 @@ export default function NewInvestmentClient({
                     <label className="block text-xs text-ink-mute mb-1">Months</label>
                     <input type="number" min="0" max="11" value={customM} onChange={(e) => setCustomM(e.target.value)} className="field-input" />
                   </div>
-                  {effectiveFrequency === 'lump_sum' && (
+                  {effectiveFrequency === 'lump_sum' && !isFlexiType && (
                     <div>
                       <label className="block text-xs text-ink-mute mb-1">Days</label>
                       <input type="number" min="0" max="30" value={customD} onChange={(e) => setCustomD(e.target.value)} className="field-input" />
@@ -1473,7 +1491,8 @@ export default function NewInvestmentClient({
               <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-ink-soft mb-1.5">{amountLabel}<span className="text-danger ml-0.5">*</span></label>
-                  <input type="number" inputMode="numeric" placeholder={amountPlaceholder} value={amount} onChange={(e) => setAmount(e.target.value)} className="field-input" />
+                  <input type="number" inputMode="numeric" placeholder={amountPlaceholder} value={amount} onChange={(e) => setAmount(e.target.value)} readOnly={isFlexiType && isEditing} className={`field-input ${isFlexiType && isEditing ? 'bg-paper-tint text-ink-soft' : ''}`} />
+                  {isFlexiType && isEditing && <p className="text-xs text-ink-mute mt-1">Add or delete deposits on the plan’s page.</p>}
                 </div>
                 <div>
                   <label className="block text-xs text-ink-soft mb-1.5">Interest rate (% p.a.)<span className="text-danger ml-0.5">*</span></label>
@@ -1500,7 +1519,7 @@ export default function NewInvestmentClient({
                 </section>
               )}
 
-              {calc && (
+              {calc && !(isFlexiType && isEditing) && (
                 <div className="bg-paper-tint rounded-xl p-3.5 space-y-1.5 text-sm">
                   {effectiveFrequency !== 'lump_sum' && (
                     <div className="flex justify-between"><span className="text-ink-soft">Total invested</span><span className="font-medium">{inr(calc.totalInvested)}</span></div>
@@ -1565,7 +1584,9 @@ export default function NewInvestmentClient({
               <p className="text-xs text-ink-mute mt-1">{isMetalType ? 'Who this is for. Counts toward their gold or silver goal.' : 'Whose account / name this investment is in'}</p>
             </div>
             {showCashFrom && (
-              <CashSourceField accounts={cashAccounts} value={cashFrom} onChange={setCashFrom} amount={purchaseAmount} date={startDateInput} current={cashUse} />
+              <div className="md:col-span-2">
+                <CashSourceField accounts={cashAccounts} value={cashChoice} onChange={setCashChoice} amount={purchaseAmount} date={startDateInput} uses={cashUses} firstId={flexiFromId} amountLabel={isFlexiType ? 'Goes into this RD' : undefined} />
+              </div>
             )}
             {showPaidFrom && (
               <div>

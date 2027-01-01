@@ -22,10 +22,12 @@ import { readOptionalTagNames } from '@/lib/tags';
 import { attachInvestmentTags, replaceInvestmentTags } from '@/lib/tag-store';
 import { parseTaxSettings, saveTaxSettings } from '@/lib/real-returns';
 import { ensureShareColumns } from '@/lib/share-store';
-import { cashUseError, ensureCashUsesTable, readCashFrom, spendCashQuery } from '@/lib/cash-use';
+import { cashUseError, ensureCashUsesTable, readCashFrom, spendCashQueries } from '@/lib/cash-use';
 import { ensureDebitDayColumn, readDebitDay, saveDebitDay } from '@/lib/debit-day';
 import { ensurePaidFromColumn, readPaidFrom, savePaidFrom } from '@/lib/paid-from';
 import { readHideFromShare } from '@/lib/share-visibility';
+import { isFlexiRd } from '@/lib/flexi-rd';
+import { insertDepositQuery } from '@/lib/flexi-rd-store';
 
 function missingTransactionsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -422,9 +424,9 @@ export async function POST(req) {
           )
         `);
         if (cashFrom) {
-          queries.push(spendCashQuery({
+          queries.push(...await spendCashQueries({
             userId: me.id,
-            savingsId: cashFrom,
+            savingsIds: cashFrom,
             investmentId,
             transactionId,
             amount: startingAmount,
@@ -530,7 +532,8 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Interest rate must be greater than zero.' }, { status: 400 });
     }
 
-    const paymentFrequency = body.payment_frequency || 'lump_sum';
+    const flexiRd = isFlexiRd(body);
+    const paymentFrequency = flexiRd ? 'lump_sum' : body.payment_frequency || 'lump_sum';
     const tenureMonths = Number(body.tenure_months) + (Number(body.tenure_days || 0) / 30);
 
     let maturityValue;
@@ -577,13 +580,19 @@ export async function POST(req) {
       )
       RETURNING *
     `];
+    const openedOn = startDate.toISOString().slice(0, 10);
+    const depositId = flexiRd ? randomUUID() : null;
+    if (flexiRd) {
+      queries.push(insertDepositQuery({ id: depositId, investmentId, userId: me.id, amount: Number(body.amount), depositedOn: openedOn }));
+    }
     if (cashFrom && paymentFrequency === 'lump_sum') {
-      queries.push(spendCashQuery({
+      queries.push(...await spendCashQueries({
         userId: me.id,
-        savingsId: cashFrom,
+        savingsIds: cashFrom,
         investmentId,
+        transactionId: depositId,
         amount: Number(body.amount),
-        usedOn: startDate.toISOString().slice(0, 10),
+        usedOn: openedOn,
       }));
     }
     const [rows] = await sql.transaction(queries);

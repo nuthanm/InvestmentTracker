@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS investments (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   goal_id UUID REFERENCES goals(id) ON DELETE SET NULL,
   type_code TEXT NOT NULL,
-  custom_type TEXT,
+  custom_type TEXT,                      -- name for OT; 'Flexi RD' for an RD whose deposits are investment_transactions rows of type 'deposit'
   bank TEXT NOT NULL,
   plan_name TEXT NOT NULL,
   amount NUMERIC(14,2) NOT NULL,          -- per-period contribution for monthly/yearly types; chit face value for CHIT
@@ -273,7 +273,7 @@ CREATE INDEX IF NOT EXISTS idx_partial_withdrawals_investment ON partial_withdra
 CREATE INDEX IF NOT EXISTS idx_partial_withdrawals_user ON partial_withdrawals(user_id);
 
 -- ---------- Cash uses ----------
--- Which savings balance paid for a purchase. transaction_id is NULL when the plan itself is the purchase (e.g. an FD).
+-- Which savings balances paid for a purchase, one row for each balance used. transaction_id is NULL when the plan itself is the purchase (e.g. an FD).
 CREATE TABLE IF NOT EXISTS cash_uses (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   savings_id     UUID NOT NULL REFERENCES investments(id) ON DELETE CASCADE,
@@ -286,8 +286,8 @@ CREATE TABLE IF NOT EXISTS cash_uses (
 );
 
 CREATE INDEX IF NOT EXISTS idx_cash_uses_savings ON cash_uses(savings_id, used_on DESC);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_uses_transaction ON cash_uses(transaction_id);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_uses_plan ON cash_uses(investment_id) WHERE transaction_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_uses_transaction_savings ON cash_uses(transaction_id, savings_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_uses_plan_savings ON cash_uses(investment_id, savings_id) WHERE transaction_id IS NULL;
 
 -- ---------- Documents (PDF metadata; files stored separately) ----------
 CREATE TABLE IF NOT EXISTS documents (

@@ -5,6 +5,9 @@ import DetailClient from './DetailClient';
 import { isMarketInvestment, isMetalInvestment, summarizeMarketTransactions } from '@/lib/investments';
 import { isCashAccount } from '@/lib/cash-accounts';
 import { loadCashAccounts, loadCashSpentFrom, loadCashUsedBy } from '@/lib/cash-use';
+import { FLEXI_RD, isFlexiRd } from '@/lib/flexi-rd';
+import { loadDeposits } from '@/lib/flexi-rd-store';
+import { isActiveInvestment } from '@/lib/investment-lifecycle';
 import { attachInvestmentTags } from '@/lib/tag-store';
 
 function missingTransactionsTable(err) {
@@ -12,7 +15,7 @@ function missingTransactionsTable(err) {
   return msg.includes('investment_transactions') && msg.includes('does not exist');
 }
 
-export default async function InvestmentDetailPage({ params }) {
+export default async function InvestmentDetailPage({ params, searchParams }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   const rows = await sql`
@@ -53,11 +56,15 @@ export default async function InvestmentDetailPage({ params }) {
 
   const goals = await sql`SELECT id, name FROM goals WHERE user_id = ${user.id} ORDER BY created_at DESC`;
 
-  const [cashAccounts, cashUses, cashSpent] = await Promise.all([
+  const [cashAccounts, cashUses, cashSpent, deposits, flexiPlans] = await Promise.all([
     loadCashAccounts(user.id),
     loadCashUsedBy(user.id, params.id),
     isCashAccount(investment) ? loadCashSpentFrom(user.id, params.id) : [],
+    isFlexiRd(investment) ? loadDeposits(user.id, params.id) : [],
+    isCashAccount(investment)
+      ? sql`SELECT * FROM investments WHERE user_id = ${user.id} AND type_code = 'RD' AND custom_type = ${FLEXI_RD} ORDER BY created_at DESC`
+      : [],
   ]);
 
-  return <DetailClient user={user} investment={investment} documents={documents} marketTransactions={marketTransactions} marketSummary={marketSummary} marketWarning={marketWarning} goals={goals} cashAccounts={cashAccounts} cashUses={cashUses} cashSpent={cashSpent} />;
+  return <DetailClient user={user} investment={isFlexiRd(investment) ? { ...investment, deposits } : investment} documents={documents} marketTransactions={marketTransactions} marketSummary={marketSummary} marketWarning={marketWarning} goals={goals} cashAccounts={cashAccounts} cashUses={cashUses} cashSpent={cashSpent} flexiPlans={flexiPlans.filter(isActiveInvestment)} moveFromId={searchParams?.from || null} />;
 }

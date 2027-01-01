@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { ensureCashUsesTable, forgetCashUseQuery } from '@/lib/cash-use';
+import { isFlexiRd } from '@/lib/flexi-rd';
+import { clearDepositsQuery } from '@/lib/flexi-rd-store';
 import { isMarketInvestment, isMetalInvestment, missingLiquidityColumn } from '@/lib/investments';
 
 export async function PATCH(req, { params }) {
@@ -13,7 +15,7 @@ export async function PATCH(req, { params }) {
     const forLiquidity = body.for_liquidity === true || body.for_liquidity === 'true';
 
     const currentRows = await sql`
-      SELECT id, type_code, amount
+      SELECT id, type_code, custom_type, amount
       FROM investments
       WHERE id = ${params.id} AND user_id = ${me.id}
       LIMIT 1
@@ -55,6 +57,7 @@ export async function PATCH(req, { params }) {
     if (forLiquidity && !keepHolding) {
       await ensureCashUsesTable();
       await forgetCashUseQuery({ userId: me.id, investmentId: params.id });
+      if (isFlexiRd(current)) await clearDepositsQuery({ userId: me.id, investmentId: params.id });
     }
 
     return NextResponse.json({ investment: rows[0] });

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { isTransactionBased } from '@/lib/investments';
+import { isFlexiRd } from '@/lib/flexi-rd';
+import { loadDeposits } from '@/lib/flexi-rd-store';
 import {
   LIFECYCLE_STATUSES,
   computePrematureClosurePreview,
@@ -32,7 +34,9 @@ export async function PATCH(req, { params }) {
     `;
     if (rows.length === 0) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
 
-    const investment = rows[0];
+    const investment = isFlexiRd(rows[0])
+      ? { ...rows[0], deposits: await loadDeposits(me.id, params.id) }
+      : rows[0];
     const body = await req.json();
     const lifecycleStatus = body.lifecycle_status || LIFECYCLE_STATUSES.ACTIVE;
     const closureDate = body.closure_date ? parseDateInput(body.closure_date) : null;

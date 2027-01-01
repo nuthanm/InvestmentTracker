@@ -24,9 +24,15 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 
 ### Pay for a purchase from a savings balance
 
-- One-time plans and gold, silver, fund and share purchases have an optional "Use money from" choice. The savings balance goes down by the full amount paid, including charges and GST, so the money is not counted twice. A purchase larger than the balance is refused.
+- One-time plans and gold, silver, fund and share purchases ask whether the money comes from savings. "From saved money" shows the balance now, the amount, and the balance left. The balance goes down by the full amount paid, including charges and GST. A purchase larger than the balance is refused.
+- Entries with the same account name, bank and holder count as one balance, so a ₹50,800 bill can use several ₹10,000 entries, oldest first. "All savings together" covers a bill no single account can (`db/migrations/2027-01-01-cash-uses-many-balances.sql`, also applied on first use).
 - Editing the purchase corrects the balance, and deleting it puts the money back. Deleting a plan that is already closed or matured puts nothing back. A savings balance can reach ₹0, and its page lists where the money went.
 - Monthly and yearly instalments and gold scheme purchases do not lower a balance. The app adds the table on first use (`db/migrations/2026-12-31-add-cash-uses.sql`).
+
+### Flexi RD
+
+- An RD can be "Flexi RD, any amount": money goes in on any day, and each deposit earns interest from its own date to maturity. Add or delete deposits on the plan's page.
+- A savings balance has "Move to a new flexi RD", or "Add to" one you already have. The amount leaves the balance and becomes a deposit. Deleting the deposit puts it back.
 
 ### A deduction day that differs from the opening date
 

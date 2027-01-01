@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { ensureCashUsesTable, readCashFrom, spendCashQuery } from '@/lib/cash-use';
+import { ensureCashUsesTable, readCashFrom, spendCashQueries } from '@/lib/cash-use';
 import {
   computeTransactionNetAmount,
   findHoldingShortfall,
@@ -78,9 +78,9 @@ export async function POST(req, { params }) {
     `];
     if (cashFrom && v.transaction_type === 'buy') {
       await ensureCashUsesTable();
-      queries.push(spendCashQuery({
+      queries.push(...await spendCashQueries({
         userId: me.id,
-        savingsId: cashFrom,
+        savingsIds: cashFrom,
         investmentId: params.id,
         transactionId,
         amount: computeTransactionNetAmount(v),

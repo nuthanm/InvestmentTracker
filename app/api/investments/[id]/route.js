@@ -23,6 +23,8 @@ import { isActiveInvestment } from '@/lib/investment-lifecycle';
 import { ensureDebitDayColumn, readDebitDay, saveDebitDay } from '@/lib/debit-day';
 import { ensurePaidFromColumn, readPaidFrom, savePaidFrom } from '@/lib/paid-from';
 import { readHideFromShare } from '@/lib/share-visibility';
+import { depositTotal, depositsValueOn, isFlexiRd } from '@/lib/flexi-rd';
+import { clearDepositsQuery, loadDeposits } from '@/lib/flexi-rd-store';
 
 function missingPaymentRecordsTable(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -143,6 +145,14 @@ export async function PATCH(req, { params }) {
         return NextResponse.json({ error: `${field.replace(/_/g, ' ')} is required.` }, { status: 400 });
       }
     }
+    const flexiRd = isFlexiRd(current);
+    if (!forLiquidity && flexiRd !== isFlexiRd(body)) {
+      return NextResponse.json({
+        error: flexiRd
+          ? 'A flexi RD cannot be changed to another type. Delete it and add the new plan; money from savings goes back first.'
+          : 'This plan cannot be changed to a flexi RD. Add a new flexi RD instead.',
+      }, { status: 400 });
+    }
     if (!forLiquidity && body.type_code === 'OT' && !body.custom_type) {
       return NextResponse.json({ error: 'Please name your custom investment type.' }, { status: 400 });
     }
@@ -235,6 +245,7 @@ export async function PATCH(req, { params }) {
       `;
       if (rows.length === 0) return NextResponse.json({ error: 'Investment not found.' }, { status: 404 });
       await forgetCashUseQuery({ userId: me.id, investmentId: params.id });
+      if (flexiRd) await clearDepositsQuery({ userId: me.id, investmentId: params.id });
       await syncDocuments(sql, params.id, body.documents);
       return investmentResponse(rows[0]);
     }
@@ -400,7 +411,7 @@ export async function PATCH(req, { params }) {
       return investmentResponse(investment);
     }
 
-    if (Number(body.amount) <= 0) {
+    if (!flexiRd && Number(body.amount) <= 0) {
       return NextResponse.json({ error: 'Amount must be greater than zero.' }, { status: 400 });
     }
     if (Number(body.rate_pct) <= 0) {
@@ -412,8 +423,11 @@ export async function PATCH(req, { params }) {
 
     parseTaxSettings(body);
     const tenureMonths = Number(body.tenure_months) + (Number(body.tenure_days || 0) / 30);
-    const paymentFrequency = body.payment_frequency || 'lump_sum';
+    const paymentFrequency = flexiRd ? 'lump_sum' : body.payment_frequency || 'lump_sum';
+    const startsOn = startDate.toISOString().slice(0, 10);
+    const maturityDate = addMonths(startDate, tenureMonths);
 
+    let amount = body.amount;
     let maturityValue;
     if (paymentFrequency === 'monthly' || paymentFrequency === 'yearly') {
       maturityValue = computeRecurringMaturity({
@@ -422,6 +436,19 @@ export async function PATCH(req, { params }) {
         months: tenureMonths,
         paymentFrequency,
       });
+    } else if (flexiRd) {
+      // The amount is always the sum of the deposits. Those made on opening follow a corrected start date.
+      const deposits = (await loadDeposits(me.id, params.id))
+        .map((row) => (row.deposited_on === current.start_date ? { ...row, deposited_on: startsOn } : row));
+      if (deposits.some((row) => row.deposited_on < startsOn)) {
+        return NextResponse.json({ error: 'A deposit was made before this start date. Pick an earlier date.' }, { status: 400 });
+      }
+      const maturesOn = maturityDate.toISOString().slice(0, 10);
+      if (deposits.some((row) => row.deposited_on >= maturesOn)) {
+        return NextResponse.json({ error: 'A deposit was made after this tenure ends. Pick a longer tenure.' }, { status: 400 });
+      }
+      amount = depositTotal(deposits);
+      maturityValue = depositsValueOn(deposits, { ratePct: body.rate_pct, on: maturesOn, compounding: body.compounding || 'quarterly' });
     } else {
       maturityValue = computeMaturity({
         amount: Number(body.amount),
@@ -430,14 +457,25 @@ export async function PATCH(req, { params }) {
         compounding: body.compounding || 'quarterly',
       });
     }
-    const maturityDate = addMonths(startDate, tenureMonths);
 
-    const cashQueries = await changeCashQueries({
+    const cashQueries = flexiRd ? (startsOn === current.start_date ? [] : [
+      sql`
+        UPDATE cash_uses c SET used_on = ${startsOn}::date
+        FROM investment_transactions t
+        WHERE t.id = c.transaction_id AND t.investment_id = ${params.id} AND t.user_id = ${me.id}
+          AND t.transaction_type = 'deposit' AND t.trade_date = ${current.start_date}::date
+      `,
+      sql`
+        UPDATE investment_transactions SET trade_date = ${startsOn}::date, updated_at = now()
+        WHERE investment_id = ${params.id} AND user_id = ${me.id}
+          AND transaction_type = 'deposit' AND trade_date = ${current.start_date}::date
+      `,
+    ]) : await changeCashQueries({
       userId: me.id,
       investmentId: params.id,
       cashFrom: paymentFrequency === 'lump_sum' ? cashFrom : null,
       amount: Number(body.amount),
-      usedOn: startDate.toISOString().slice(0, 10),
+      usedOn: startsOn,
     });
     const [rows] = await sql.transaction([sql`
       UPDATE investments
@@ -447,7 +485,7 @@ export async function PATCH(req, { params }) {
         custom_type = ${body.custom_type || null},
         bank = ${body.bank.trim()},
         plan_name = ${body.plan_name.trim()},
-        amount = ${body.amount},
+        amount = ${amount},
         rate_pct = ${body.rate_pct},
         tenure_months = ${body.tenure_months},
         tenure_days = ${body.tenure_days || 0},
