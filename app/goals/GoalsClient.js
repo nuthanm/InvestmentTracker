@@ -14,6 +14,7 @@ import { investmentTags } from '@/lib/tags';
 import Icon from '@/components/Icon';
 import PageHeader from '@/components/PageHeader';
 import GoalReason from '@/components/GoalReason';
+import ContinueGoal from '@/components/ContinueGoal';
 import KpiTile from '@/components/KpiTile';
 import { HiddenFromLinkBadge, ShareToggle } from '@/components/ShareVisibility';
 import { isHiddenFromShare, goalHiddenByPlans } from '@/lib/share-visibility';
@@ -1011,10 +1012,22 @@ export default function GoalsClient({ user }) {
     setGoals((prev) => prev.map((goal) => (goal.id === id ? { ...goal, missed_reason: reason } : goal)));
   };
 
+  const onContinued = (goal) => {
+    setMoveNotice({ text: `${goal.name} is now open for ${goal.goal_year}.` });
+    load();
+  };
+
   const renderPastGoal = (g, idx) => (
     <div className="space-y-2">
       {renderGoalCard(g, idx)}
       <GoalReason goal={g} completed={goalOutcomeStatus(g) === 'completed'} onSaved={onReasonSaved} />
+      <ContinueGoal
+        goal={g}
+        year={CURRENT_YEAR}
+        continuedAs={goals.find((goal) => goal.renewed_from === g.id)}
+        movablePlans={(investmentsByGoal[g.id] || []).filter(countsTowardGoal)}
+        onContinued={onContinued}
+      />
     </div>
   );
 

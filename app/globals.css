@@ -181,20 +181,6 @@ input:focus, select:focus, textarea:focus {
   font-variant-numeric: tabular-nums;
 }
 
-.filter-chip-action {
-  padding: 0.3rem 0.65rem;
-  font-size: 11px;
-  background: rgb(var(--c-card));
-}
-
-.filter-chip-action:hover {
-  background: rgb(var(--c-card));
-}
-
-.filter-chip-action.on {
-  background: rgb(var(--c-mint-50));
-}
-
 .portfolio-hero-value {
   font-weight: 700;
   letter-spacing: -0.03em;

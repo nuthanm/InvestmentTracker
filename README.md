@@ -59,6 +59,15 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 - On Goals, **Past years** lists each goal under its year; open one to see its details and linked plans.
 - A goal that was not reached can have a reason, which stays visible under it. The database column is added the first time a reason is saved (or run `db/migrations/2027-01-01-goal-missed-reason.sql`).
 
+### Continue a past goal in the new year
+
+- Under **Past years**, "Continue in" the current year opens the same goal again with its name, details, icon and tags. Check the target and date before saving. The past goal stays closed under its own year, and each goal can be continued once.
+- Its plans stay with the past goal unless you choose to move the active ones, which takes their money out of the past total. The app adds the column on first use (`db/migrations/2027-01-01-goal-renewed-from.sql`).
+
+### Group plans your way
+
+- On Investments, "Group by" lists plans by account holder, nominee, tag, goal, bank or type, each with its total. It starts on account holder, and the last choice is remembered on that device. "No grouping (my own order)" shows one list that can be dragged into any order.
+
 ### Gold and silver totals by person and tag
 
 - On Investments, choosing Gold or Silver shows the overall amount and weight, then a split by person (account holder) and by tag. Each tag heading also shows its weight. Amounts are what was paid, not today's market price.

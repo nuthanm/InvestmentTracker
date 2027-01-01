@@ -114,11 +114,13 @@ CREATE TABLE IF NOT EXISTS goals (
   recurring_yearly BOOLEAN NOT NULL DEFAULT FALSE, -- year goals that repeat each year
   hide_from_share BOOLEAN NOT NULL DEFAULT FALSE, -- kept off the private view link
   missed_reason TEXT,                     -- why the goal was not reached, shown under Past years
+  renewed_from UUID REFERENCES goals(id) ON DELETE SET NULL, -- past goal this one was continued from
   sort_order INT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_goals_renewed_from ON goals(renewed_from);
 
 -- ---------- Investments ----------
 -- type_code values: FD, MF, ST, GD, PPF, RD, GOLD, SILV, CHIT, OT

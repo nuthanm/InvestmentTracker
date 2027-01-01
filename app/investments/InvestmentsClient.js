@@ -25,7 +25,8 @@ import {
   isPrematureWithdrawalStatus,
   resolveLifecycleStatus,
 } from '@/lib/investment-lifecycle';
-import { groupInvestmentsByTag, hasTag, summarizeTags, tagKey } from '@/lib/tags';
+import { hasTag, summarizeTags, tagKey } from '@/lib/tags';
+import { DEFAULT_GROUP, GROUP_OPTIONS, groupPlans, isGroupOption } from '@/lib/plan-groups';
 import { METALS, formatGrams, totalGrams } from '@/lib/metal-goals';
 import MetalBreakdown from '@/components/MetalBreakdown';
 import TagList from '@/components/TagList';
@@ -104,7 +105,7 @@ function LayoutToggle({ value, onChange }) {
 }
 
 /** Horizontally scrolling filter row — stays one line on mobile. */
-function FilterRail({ label, action = null, children }) {
+function FilterRail({ label, children }) {
   const railRef = useRef(null);
   const [overflow, setOverflow] = useState({ left: false, right: false });
 
@@ -145,10 +146,7 @@ function FilterRail({ label, action = null, children }) {
 
   return (
     <div className="mb-3">
-      <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
-        <p className="text-xs uppercase tracking-wider text-ink-mute">{label}</p>
-        {action}
-      </div>
+      <p className="mb-1.5 px-0.5 text-xs uppercase tracking-wider text-ink-mute">{label}</p>
       <div className={`filter-rail-wrap${overflow.left ? ' has-left' : ''}${overflow.right ? ' has-right' : ''}`}>
         {overflow.left && (
           <div className="filter-rail-nav filter-rail-nav-left">
@@ -492,7 +490,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
   const [loading, setLoading] = useState(!seeded && !readOnly);
   const [filter, setFilter] = useState('ALL');
   const [tagFilter, setTagFilter] = useState('');
-  const [groupByTag, setGroupByTag] = useState(true);
+  const [groupBy, setGroupBy] = useState(DEFAULT_GROUP);
   const [lifecycleFilter, setLifecycleFilter] = useState('active');
   const [layout, setLayout] = useState('list');
   const [draggingId, setDraggingId] = useState(null);
@@ -513,8 +511,8 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
     if (params.get('focus') === 'search') searchInputRef.current?.focus();
     const stored = window.localStorage.getItem('investments-layout');
     if (stored === 'tiles' || stored === 'list') setLayout(stored);
-    // Default on; only turn off when the user previously chose a flat list.
-    if (window.localStorage.getItem('investments-group-by-tag') === '0') setGroupByTag(false);
+    const storedGroup = window.localStorage.getItem('investments-group-by');
+    if (isGroupOption(storedGroup)) setGroupBy(storedGroup);
   }, []);
 
   const chooseLayout = (next) => {
@@ -532,8 +530,8 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
   };
 
   const chooseGroup = (next) => {
-    setGroupByTag(next);
-    window.localStorage.setItem('investments-group-by-tag', next ? '1' : '0');
+    setGroupBy(next);
+    window.localStorage.setItem('investments-group-by', next);
   };
 
   const onInvestmentDragStart = (e, id) => {
@@ -643,12 +641,13 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
   const selectedTagName = tagFilter
     ? (tagStats.find((tag) => tag.key === tagKey(tagFilter))?.name || tagFilter)
     : '';
-  const grouping = groupByTag && tagStats.length > 0;
-  const sections = grouping
-    ? (tagFilter
-      ? [{ key: tagKey(tagFilter) || 'tag', name: selectedTagName || 'Tag', items: filtered }]
-      : groupInvestmentsByTag(filtered))
-    : [];
+  const grouping = groupBy !== 'none';
+  const sections = groupBy === 'tag' && tagFilter
+    ? [{ key: tagKey(tagFilter) || 'tag', name: selectedTagName || 'Tag', items: filtered }]
+    : groupPlans(filtered, groupBy, (investment) => {
+      const key = categoryKey(investment);
+      return { key, name: categoryLabel(key) };
+    });
   const filterLabel = [selectedCategory?.label, selectedTagName].filter(Boolean).join(' · ');
 
   const nearMaturityCount = activeInvestments.filter((investment) => {
@@ -785,20 +784,7 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
         )}
 
         {tagStats.length > 0 && (
-          <FilterRail
-            label="Tag"
-            action={(
-              <button
-                type="button"
-                onClick={() => chooseGroup(!groupByTag)}
-                aria-pressed={groupByTag}
-                title={groupByTag ? 'Show plans as one list' : 'Group plans under each tag'}
-                className={`filter-chip filter-chip-action ${groupByTag ? 'on' : ''}`}
-              >
-                <span className="filter-chip-name">{groupByTag ? 'Grouped by tag' : 'Group by tag'}</span>
-              </button>
-            )}
-          >
+          <FilterRail label="Tag">
             <FilterChip
               active={!tagFilter}
               onClick={() => chooseTag('')}
@@ -864,11 +850,25 @@ export default function InvestmentsClient({ user, initialInvestments = null, rea
           </div>
         )}
 
+        {!loading && filtered.length > 0 && (
+          <div className="flex items-center justify-end gap-2 mb-3">
+            <label htmlFor="investments-group-by" className="text-xs text-ink-soft">Group by</label>
+            <select
+              id="investments-group-by"
+              value={groupBy}
+              onChange={(e) => chooseGroup(e.target.value)}
+              className="min-w-0 rounded-full border border-edge bg-paper-card px-3 py-1.5 text-xs font-medium text-ink"
+            >
+              {GROUP_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </div>
+        )}
+
         {orderError && <p className="text-sm text-danger mb-3">{orderError}</p>}
         {!loading && !readOnly && !grouping && filtered.length > 1 && (
           <p className="text-xs text-ink-mute mb-2">Drag the handle to set which plan comes first.</p>
         )}
-        {!loading && grouping && filtered.some((investment) => (investment.tags || []).length > 1) && !tagFilter && (
+        {!loading && groupBy === 'tag' && filtered.some((investment) => (investment.tags || []).length > 1) && !tagFilter && (
           <p className="text-xs text-ink-mute mb-2">A plan with more than one tag is listed under each tag.</p>
         )}
         {!loading && filtered.length > 0 && (
