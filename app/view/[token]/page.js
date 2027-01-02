@@ -87,6 +87,27 @@ export default async function ViewPortfolioPage({ params }) {
           </section>
         )}
 
+        {portfolio.wealthGoal && (
+          <section className="mb-4">
+            <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Overall wealth goal</p>
+            <div className="bg-paper-card border border-edge rounded-xl px-3.5 py-3">
+              <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+                <div className="min-w-0">
+                  <p className="text-2xs tracking-wider uppercase text-ink-mute">Target</p>
+                  <p className="text-base font-medium leading-snug">{inr(portfolio.wealthGoal.amount)}</p>
+                </div>
+                <p className="shrink-0 text-xs text-ink-soft pb-0.5">
+                  {portfolio.wealthGoal.date ? `By ${fmtDate(portfolio.wealthGoal.date)}` : 'No end date'}
+                </p>
+              </div>
+              <div className="mt-2 pt-2 border-t border-dashed border-edge">
+                <p className="text-2xs tracking-wider uppercase text-ink-mute">Invested, without gold and silver</p>
+                <p className="text-sm font-medium text-mint-700">{inr(portfolio.wealthGoal.saved)}</p>
+              </div>
+            </div>
+          </section>
+        )}
+
         {portfolio.goals.length > 0 && (
           <section className="mb-2">
             <p className="text-xs tracking-wider text-ink-mute uppercase mb-2">Goals</p>

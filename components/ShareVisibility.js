@@ -1,14 +1,14 @@
 import Icon from './Icon';
 
-/** Form switch: whether people with the private view link can see this item. */
+/** Form switch: whether this item is on the private view link and in exports. */
 export function ShareToggle({ hidden, onChange, hiddenNote, disabled = false }) {
   const shown = !hidden;
   return (
     <div className="flex items-center justify-between gap-3 p-3 bg-paper-tint rounded-xl">
       <div className="min-w-0">
-        <div id="share-toggle-label" className="text-sm font-medium">Show on share link</div>
+        <div id="share-toggle-label" className="text-sm font-medium">Show on share link and exports</div>
         <div id="share-toggle-note" className="text-xs text-ink-soft mt-0.5">
-          {shown ? 'Anyone with your private view link can see this.' : hiddenNote}
+          {shown ? 'On your private view link, and in the PDF and CSV.' : hiddenNote}
         </div>
       </div>
       <button
@@ -27,11 +27,11 @@ export function ShareToggle({ hidden, onChange, hiddenNote, disabled = false }) 
   );
 }
 
-/** Only the signed-in owner ever sees this: hidden items are not sent to the link at all. */
+/** Only the signed-in owner ever sees this: hidden items are left out of the link and exports. */
 export function HiddenFromLinkBadge({ className = '' }) {
   return (
     <span className={`inline-flex items-center gap-1 align-middle text-2xs px-1.5 py-0.5 rounded-full bg-paper-tint text-ink-soft border border-edge font-medium normal-case tracking-normal whitespace-nowrap ${className}`}>
-      <Icon name="eyeOff" size={11} />Hidden from link
+      <Icon name="eyeOff" size={11} />Hidden from sharing
     </span>
   );
 }

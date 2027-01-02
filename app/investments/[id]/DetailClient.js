@@ -1306,11 +1306,11 @@ export default function DetailClient({
             </span>
           </div>
           <div className="flex justify-between py-2.5 border-b border-dashed border-edge text-sm gap-3 items-start">
-            <span className="text-ink-soft flex-shrink-0">Share link</span>
+            <span className="text-ink-soft flex-shrink-0">Link and exports</span>
             <span className="flex flex-col items-end gap-0.5 text-right">
-              <span className="font-medium">{hideFromShare ? 'Hidden, only you see this' : 'Shown on your view link'}</span>
+              <span className="font-medium">{hideFromShare ? 'Hidden, only you see this' : 'Shown'}</span>
               <button type="button" onClick={toggleShare} disabled={savingShare} className="link-more text-xs disabled:opacity-50">
-                {savingShare ? 'Saving…' : hideFromShare ? 'Show on link' : 'Hide from link'}
+                {savingShare ? 'Saving…' : hideFromShare ? 'Show' : 'Hide'}
               </button>
               {shareError && <span role="alert" className="block text-xs text-danger mt-1">{shareError}</span>}
             </span>

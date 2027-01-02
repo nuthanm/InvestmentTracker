@@ -1,77 +1,58 @@
 import { NextResponse } from 'next/server';
-import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { loadWealthGoal, removeWealthGoal, saveWealthGoal, setWealthGoalShare } from '@/lib/wealth-goal-store';
 
-function missingTable(err) {
-  const msg = String(err?.message || '').toLowerCase();
-  return msg.includes('user_settings') && msg.includes('does not exist');
-}
+const fail = (error, status = 400) => NextResponse.json({ error }, { status });
 
 export async function GET() {
   const me = await getCurrentUser();
-  if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
-
+  if (!me) return fail('Not signed in.', 401);
   try {
-    const rows = await sql`SELECT overall_goal_amount, overall_goal_date FROM user_settings WHERE user_id = ${me.id}`;
-    // The row also holds the gold and silver targets, so it can exist without a wealth goal.
-    if (!rows[0]?.overall_goal_amount) return NextResponse.json({ goal: null });
-    return NextResponse.json({
-      goal: {
-        amount: Number(rows[0].overall_goal_amount),
-        date: rows[0].overall_goal_date || null,
-      },
-    });
+    return NextResponse.json({ goal: await loadWealthGoal(me.id) });
   } catch (err) {
-    if (missingTable(err)) return NextResponse.json({ goal: null });
-    throw err;
+    console.error('portfolio-goal GET error', err);
+    return fail('Could not load goal.', 500);
   }
 }
 
 export async function PUT(req) {
   const me = await getCurrentUser();
-  if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
-
+  if (!me) return fail('Not signed in.', 401);
   try {
-    const { amount, date } = await req.json();
-    if (!amount || Number(amount) <= 0) {
-      return NextResponse.json({ error: 'Goal amount must be greater than zero.' }, { status: 400 });
-    }
-
-    await sql`
-      INSERT INTO user_settings (user_id, overall_goal_amount, overall_goal_date, updated_at)
-      VALUES (${me.id}, ${Number(amount)}, ${date || null}, now())
-      ON CONFLICT (user_id) DO UPDATE
-        SET overall_goal_amount = EXCLUDED.overall_goal_amount,
-            overall_goal_date   = EXCLUDED.overall_goal_date,
-            updated_at          = now()
-    `;
-
+    const { amount, date, show_on_share: shown } = await req.json();
+    if (!amount || !(Number(amount) > 0)) return fail('Goal amount must be greater than zero.');
+    if (shown !== undefined && typeof shown !== 'boolean') return fail('Choose show or hide.');
+    await saveWealthGoal(me.id, { amount: Number(amount), date: date || null, shown });
     return NextResponse.json({ ok: true });
   } catch (err) {
-    if (missingTable(err)) {
-      return NextResponse.json(
-        { error: 'Database schema is out of date. Run db/migrations/2026-06-24-add-portfolio-goal.sql in Neon SQL Editor.' },
-        { status: 409 }
-      );
-    }
     console.error('portfolio-goal PUT error', err);
-    return NextResponse.json({ error: 'Could not save goal.' }, { status: 500 });
+    return fail('Could not save goal.', 500);
+  }
+}
+
+/** Shows or hides the wealth goal on the view link and exports. Body: { show_on_share } */
+export async function PATCH(req) {
+  const me = await getCurrentUser();
+  if (!me) return fail('Not signed in.', 401);
+  try {
+    const { show_on_share: shown } = await req.json();
+    if (typeof shown !== 'boolean') return fail('Choose show or hide.');
+    if (!(await setWealthGoalShare(me.id, shown))) return fail('Goal not found.', 404);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('portfolio-goal PATCH error', err);
+    return fail('Could not change what is shared.', 500);
   }
 }
 
 export async function DELETE() {
   const me = await getCurrentUser();
-  if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
-
+  if (!me) return fail('Not signed in.', 401);
   try {
-    await sql`
-      UPDATE user_settings
-      SET overall_goal_amount = NULL, overall_goal_date = NULL, updated_at = now()
-      WHERE user_id = ${me.id}
-    `;
+    await removeWealthGoal(me.id);
     return NextResponse.json({ ok: true });
   } catch (err) {
-    if (missingTable(err)) return NextResponse.json({ ok: true });
-    throw err;
+    console.error('portfolio-goal DELETE error', err);
+    return fail('Could not remove goal.', 500);
   }
 }

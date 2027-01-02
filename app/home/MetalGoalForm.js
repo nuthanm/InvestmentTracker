@@ -116,7 +116,7 @@ export default function MetalGoalForm({ metal, goals, investments, onSaved, onCa
               </div>
               <label className="flex items-center gap-2 text-xs cursor-pointer whitespace-nowrap">
                 <input type="checkbox" checked={row.shown} onChange={(e) => update(row.person, { shown: e.target.checked })} />
-                Show on share link
+                Show on share link and exports
               </label>
             </div>
           );

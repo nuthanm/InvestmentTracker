@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { logSecurityEvent } from '@/lib/security';
+import { ensureShareColumns } from '@/lib/share-store';
+import { goalHiddenByPlans, isHiddenFromShare, metalGoalIsShared, wealthGoalIsShared } from '@/lib/share-visibility';
+import { loadMetalGoals } from '@/lib/metal-goal-store';
+import { loadWealthGoal } from '@/lib/wealth-goal-store';
 
 function escapeCSV(value) {
   if (value === null || value === undefined) return '';
@@ -25,16 +29,40 @@ export async function GET(req) {
   if (!me) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
   try {
-    const [goals, investments, payments, notifications] = await Promise.all([
+    await ensureShareColumns();
+    const [allGoals, allInvestments, allPayments, notifications, allMetalGoals, wealthGoal] = await Promise.all([
       sql`SELECT * FROM goals WHERE user_id = ${me.id}`,
       sql`SELECT * FROM investments WHERE user_id = ${me.id}`,
       sql`SELECT * FROM payment_records WHERE user_id = ${me.id}`,
       sql`SELECT * FROM notifications WHERE user_id = ${me.id}`,
+      loadMetalGoals(me.id),
+      loadWealthGoal(me.id),
     ]);
+
+    // Anything hidden from sharing stays out, along with every record that belongs to it.
+    const goals = allGoals.filter((goal) => !isHiddenFromShare(goal) && !goalHiddenByPlans(goal, allInvestments));
+    const goalIds = new Set(goals.map((goal) => goal.id));
+    for (const goal of goals) {
+      if (goal.renewed_from && !goalIds.has(goal.renewed_from)) goal.renewed_from = null;
+    }
+    const investments = allInvestments.filter((plan) => !isHiddenFromShare(plan));
+    for (const plan of investments) {
+      if (!goalIds.has(plan.goal_id)) plan.goal_id = null;
+    }
+    const planIds = new Set(investments.map((plan) => plan.id));
+    const ofSharedPlan = (row) => planIds.has(row.investment_id);
+    const payments = allPayments.filter(ofSharedPlan);
+    const overallGoals = [
+      ...allMetalGoals.filter((goal) => metalGoalIsShared(goal, allInvestments)).map((goal) => ({
+        goal: goal.metal === 'GOLD' ? 'Gold' : 'Silver', person: goal.person ?? 'Overall', target: goal.target_g, unit: 'grams', target_date: null,
+      })),
+      ...(wealthGoalIsShared(wealthGoal, allInvestments)
+        ? [{ goal: 'Wealth', person: 'Overall', target: wealthGoal.amount, unit: 'INR', target_date: wealthGoal.date }] : []),
+    ];
 
     let withdrawals = [];
     try {
-      withdrawals = await sql`SELECT * FROM partial_withdrawals WHERE user_id = ${me.id}`;
+      withdrawals = (await sql`SELECT * FROM partial_withdrawals WHERE user_id = ${me.id}`).filter(ofSharedPlan);
     } catch (err) {
       const msg = String(err?.message || '').toLowerCase();
       if (!(msg.includes('partial_withdrawals') && msg.includes('does not exist'))) throw err;
@@ -47,7 +75,7 @@ export async function GET(req) {
         FROM cash_uses c
         JOIN investments s ON s.id = c.savings_id
         JOIN investments p ON p.id = c.investment_id
-        WHERE s.user_id = ${me.id}
+        WHERE s.user_id = ${me.id} AND s.hide_from_share = FALSE AND p.hide_from_share = FALSE
         ORDER BY c.used_on ASC
       `;
     } catch (err) {
@@ -88,6 +116,12 @@ export async function GET(req) {
       csvSections.push('');
     }
     
+    if (overallGoals.length > 0) {
+      csvSections.push('OVERALL GOALS');
+      csvSections.push(arrayToCSV(Object.keys(overallGoals[0]), overallGoals));
+      csvSections.push('');
+    }
+
     // Investments section
     if (investments.length > 0) {
       const investmentHeaders = Object.keys(investments[0]);

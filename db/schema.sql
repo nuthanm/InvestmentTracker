@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
   silver_target_g NUMERIC(10,3),
   gold_goal_on_share BOOLEAN NOT NULL DEFAULT FALSE,
   silver_goal_on_share BOOLEAN NOT NULL DEFAULT FALSE,
+  wealth_goal_on_share BOOLEAN NOT NULL DEFAULT FALSE,
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 

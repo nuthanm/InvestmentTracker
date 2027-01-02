@@ -1604,7 +1604,7 @@ export default function NewInvestmentClient({
           </section>
 
           <section>
-            <ShareToggle hidden={hideFromShare} onChange={setHideFromShare} hiddenNote="Only you see this, when signed in. The link and its totals leave it out." />
+            <ShareToggle hidden={hideFromShare} onChange={setHideFromShare} hiddenNote="Only you see this, when signed in. The link, PDF and CSV leave it out." />
           </section>
 
           {!forLiquidity && !isTransactionType && !isChitType && (

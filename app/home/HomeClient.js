@@ -192,6 +192,10 @@ function GoalCard({ icon, thumb = null, label, tone, currentLabel, currentNote =
             <label className="block text-xs text-ink-soft mb-1">Target date <span className="text-2xs text-ink-mute">optional</span></label>
             <input type="date" value={form.values.date || ''} onChange={(e) => onFormChange('date', e.target.value)} className="field-input" />
           </div>
+          <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <input type="checkbox" checked={form.values.shown} onChange={(e) => onFormChange('shown', e.target.checked)} />
+            Show on share link and exports
+          </label>
         </div>
         {error && <p className="text-xs text-danger mb-2">{error}</p>}
         <div className="flex gap-2 mt-auto">
@@ -261,7 +265,7 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
   // ── Money goal state ──
   const [moneyGoal, setMoneyGoal] = useState(null);
   const [editingMoney, setEditingMoney] = useState(false);
-  const [moneyForm, setMoneyForm] = useState({ amount: '', date: '' });
+  const [moneyForm, setMoneyForm] = useState({ amount: '', date: '', shown: false });
   const [savingMoney, setSavingMoney] = useState(false);
   const [moneyError, setMoneyError] = useState('');
 
@@ -292,11 +296,11 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
       const res = await fetch('/api/portfolio-goal', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: Number(moneyForm.amount), date: moneyForm.date || null }),
+        body: JSON.stringify({ amount: Number(moneyForm.amount), date: moneyForm.date || null, show_on_share: moneyForm.shown }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save.');
-      const newGoal = { amount: Number(moneyForm.amount), date: moneyForm.date || null };
+      const newGoal = { amount: Number(moneyForm.amount), date: moneyForm.date || null, show_on_share: moneyForm.shown };
       setMoneyGoal(newGoal);
       onMoneyGoalChange(newGoal);
       setEditingMoney(false);
@@ -339,7 +343,7 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
         key={metal}
         thumb={thumb} label={split ? `Overall ${label}` : label} tone={tone}
         currentLabel={`${formatGrams(grams)} accumulated`}
-        currentNote={goal?.show_on_share ? 'on share link' : null}
+        currentNote={goal ? (goal.show_on_share ? 'shared' : 'hidden from sharing') : null}
         emphasizeCurrent
         targetLabel={target ? formatGrams(target) : '—'}
         pct={metalGoalPct(grams, target)}
@@ -360,7 +364,7 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
         <GoalCard
           icon={<Icon name="wallet" size={16} />} label="Wealth" tone="mint"
           currentLabel={`${inrShort(investedValue)} invested`}
-          currentNote={`${inrShort(currentValue)} projected`}
+          currentNote={`${inrShort(currentValue)} projected${moneyGoal ? ` · ${moneyGoal.show_on_share ? 'shared' : 'hidden from sharing'}` : ''}`}
           breakdown={[
             { label: 'Gold invested', thumb: 'gold', value: inrShort(goldInvested) },
             { label: 'Silver invested', thumb: 'silver', value: inrShort(silverInvested) },
@@ -371,7 +375,7 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
           remainingLabel={moneyGoal ? `${inrShort(Math.max(0, moneyGoal.amount - investedValue))} to go` : ''}
           hasGoal={moneyGoal != null}
           editing={editingMoney}
-          onEdit={(v) => { setEditingMoney(v); if (v) { setMoneyForm({ amount: moneyGoal?.amount ? String(moneyGoal.amount) : '', date: toDateInput(moneyGoal?.date) }); setMoneyError(''); } }}
+          onEdit={(v) => { setEditingMoney(v); if (v) { setMoneyForm({ amount: moneyGoal?.amount ? String(moneyGoal.amount) : '', date: toDateInput(moneyGoal?.date), shown: !!moneyGoal?.show_on_share }); setMoneyError(''); } }}
           form={{ fields: [{ key: 'amount', label: 'Target amount (₹)', placeholder: '5000000', auto: true }], values: moneyForm }}
           onFormChange={(k, v) => setMoneyForm((f) => ({ ...f, [k]: v }))}
           saving={savingMoney} error={moneyError}
@@ -392,7 +396,7 @@ function GoalTrioSection({ investments, currentValue, investedValue, goldInveste
               >
                 <div className="flex items-center justify-between gap-2 mt-2">
                   <button type="button" onClick={() => setEditingMetal(goal.metal)} className="text-xs text-ink-soft hover:underline">Edit goal</button>
-                  <span className="text-2xs text-ink-mute">{goal.show_on_share ? 'On share link' : 'Hidden from link'}</span>
+                  <span className="text-2xs text-ink-mute">{goal.show_on_share ? 'Shared' : 'Hidden from sharing'}</span>
                 </div>
               </MetalGoalTile>
             ))}

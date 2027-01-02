@@ -45,6 +45,11 @@ Public trust pages now live at `/`, `/privacy`, `/terms`, `/about`, `/resources`
 - Hidden plans are left out on the server, so the link's lists, counts, goals and Cash / Gold / Silver / Overall totals never include them. You still see everything when signed in.
 - A goal also leaves the link when all its plans are hidden. The app adds the new columns on first use (`db/migrations/2026-12-29-hide-from-share.sql`).
 
+### Hide settings also apply to PDF and CSV
+
+- Anything hidden from the view link is now left out of the PDF report and the CSV too, with its payments, withdrawals and totals. The report page says how many plans and goals were left out.
+- The overall Wealth goal has its own "Show on share link and exports" setting, like the gold and silver goals. It starts hidden (`db/migrations/2027-01-02-wealth-goal-on-share.sql`, also applied on first use).
+
 ### Take money out while a plan stays active
 
 - Any plan held as cash (chit, RD, FD, PPF and similar) can record part or all of its money as withdrawn from its own page. The plan stays active and Home, goals and the view link count only what is left.

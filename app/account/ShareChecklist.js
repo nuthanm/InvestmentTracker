@@ -28,12 +28,13 @@ function matchesFilter(investment, filter) {
   return hasTag(investment, value);
 }
 
-/** Pick what the private view link shows, with the totals the viewer will see. */
+/** Pick what the private view link, PDF and CSV show, with the totals the viewer will see. */
 export default function ShareChecklist() {
   const [open, setOpen] = useState(false);
   const [investments, setInvestments] = useState(null);
   const [goals, setGoals] = useState([]);
   const [metalGoals, setMetalGoals] = useState([]);
+  const [wealthGoal, setWealthGoal] = useState(null);
   const [filter, setFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -46,12 +47,13 @@ export default function ShareChecklist() {
       if (!res.ok) throw new Error(url);
       return res.json();
     };
-    Promise.all([read('/api/investments'), read('/api/goals'), read('/api/metal-goals')])
-      .then(([i, g, m]) => {
+    Promise.all([read('/api/investments'), read('/api/goals'), read('/api/metal-goals'), read('/api/portfolio-goal')])
+      .then(([i, g, m, w]) => {
         if (cancelled) return;
         setInvestments(i.investments || []);
         setGoals(g.goals || []);
         setMetalGoals(m.goals || []);
+        setWealthGoal(w.goal);
       })
       .catch(() => { if (!cancelled) setLoadError('Could not load what the link shows. Refresh to try again.'); });
     return () => { cancelled = true; };
@@ -107,9 +109,29 @@ export default function ShareChecklist() {
     }
   };
 
+  const toggleWealthGoal = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const shown = !wealthGoal.show_on_share;
+      const res = await fetch('/api/portfolio-goal', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ show_on_share: shown }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not change what is shared.');
+      setWealthGoal({ ...wealthGoal, show_on_share: shown });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loadError) return <p className="text-xs text-danger mt-3">{loadError}</p>;
   if (!investments) return <div className="skel h-14 rounded-xl mt-4" aria-hidden="true" />;
-  if (!plans.length && !goals.length && !metalGoals.length) return null;
+  if (!plans.length && !goals.length && !metalGoals.length && !wealthGoal) return null;
 
   const totals = [
     ['Cash', summary.cash.held],
@@ -122,13 +144,13 @@ export default function ShareChecklist() {
     <div className="mt-4 pt-4 border-t border-edge">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm">What the link shows</p>
+          <p className="text-sm">What the link and exports show</p>
           <p className="text-xs text-ink-soft mt-1">
-            {visible.length} of {plans.length} {plans.length === 1 ? 'plan' : 'plans'} shown. Totals on the link count only these. You always see everything when signed in.
+            {visible.length} of {plans.length} {plans.length === 1 ? 'plan' : 'plans'} shown. The link, PDF and CSV include only these. You always see everything when signed in.
           </p>
         </div>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="share-checklist" className="text-xs px-3 py-2 rounded-lg border border-edge whitespace-nowrap">
-          {open ? 'Done' : 'Choose plans'}
+          {open ? 'Done' : 'Choose what to show'}
         </button>
       </div>
 
@@ -194,13 +216,13 @@ export default function ShareChecklist() {
                   );
                 })}
               </ul>
-              <p className="text-xs text-ink-mute mt-1.5">Ticked plans show on the link. Changes save as you tick.</p>
+              <p className="text-xs text-ink-mute mt-1.5">Ticked plans show on the link, PDF and CSV. Changes save as you tick.</p>
             </>
           )}
 
-          {metalGoals.length > 0 && (
+          {(metalGoals.length > 0 || wealthGoal) && (
             <div className="mt-4">
-              <p className="text-xs text-ink-soft mb-2">Gold and silver goals on the link</p>
+              <p className="text-xs text-ink-soft mb-2">Overall goals on the link and exports</p>
               <ul className="border border-edge rounded-xl divide-y divide-edge">
                 {metalGoals.map((goal) => (
                   <li key={`${goal.metal}-${goal.person ?? ''}`}>
@@ -211,14 +233,23 @@ export default function ShareChecklist() {
                     </label>
                   </li>
                 ))}
+                {wealthGoal && (
+                  <li>
+                    <label className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-paper-tint/50">
+                      <input type="checkbox" checked={wealthGoal.show_on_share} disabled={saving} onChange={toggleWealthGoal} className="flex-shrink-0" />
+                      <span className={`min-w-0 flex-1 text-sm font-medium truncate ${wealthGoal.show_on_share ? '' : 'text-ink-mute'}`}>Overall · Wealth</span>
+                      <span className="text-sm tabular-nums text-ink-mute">{inr(wealthGoal.amount)}</span>
+                    </label>
+                  </li>
+                )}
               </ul>
-              <p className="text-xs text-ink-mute mt-1.5">These start hidden. On the link they count only the plans it shows, and leave out a goal whose plans are all hidden.</p>
+              <p className="text-xs text-ink-mute mt-1.5">These start hidden. They count only the plans shown, and a goal whose plans are all hidden is left out.</p>
             </div>
           )}
 
           {goals.length > 0 && (
             <div className="mt-4">
-              <p className="text-xs text-ink-soft mb-2">Goals on the link</p>
+              <p className="text-xs text-ink-soft mb-2">Goals on the link and exports</p>
               <ul className="border border-edge rounded-xl divide-y divide-edge max-h-72 overflow-y-auto">
                 {goals.map((goal) => {
                   const hidden = isHiddenFromShare(goal);
@@ -236,7 +267,7 @@ export default function ShareChecklist() {
                   );
                 })}
               </ul>
-              <p className="text-xs text-ink-mute mt-1.5">Hiding a goal does not hide its plans. They show on the link without the goal name.</p>
+              <p className="text-xs text-ink-mute mt-1.5">Hiding a goal does not hide its plans. They still show, without the goal name.</p>
             </div>
           )}
         </div>
